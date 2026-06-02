@@ -10,6 +10,9 @@ import os
 parser = argparse.ArgumentParser()
 parser.add_argument("dataset", nargs="?", default="300_0")
 parser.add_argument("--gpu", action="store_true", help="use GPU backend when available")
+parser.add_argument("--k", type=str, default="2.0")
+parser.add_argument("--beta", type=str, default="1.0")
+parser.add_argument("--gamma", type=str, default="0.5")
 args = parser.parse_args()
 
 dataset = args.dataset
@@ -25,17 +28,24 @@ inf = 99999
 pop_size = 32 # Số lượng cá thể 
 max_gen = 10000 # Số thế hệ tối đa
 p_mutation = 0.3 # Hệ số tiến hóa 
-k = 2 # R_s / R_u
-k_minus_1 = k - 1
-beta = 1 # Hệ số suy giảm 
-gamma = 0.5 # detection threshold 
 barrier_length = 1000 
+k = float(args.k) # R_s / R_u
+k_minus_1 = k - 1
+beta = float(args.beta) # Hệ số suy giảm 
+gamma = float(args.gamma) # detection threshold 
+RESULT_ROOT = f"./result_{args.gamma}_{args.beta}_{args.k}"
 
 run_start = 0
 run_end = 10
 
 lamb = []
 z_nad = [None, None]
+
+
+def ensure_dirs():
+    os.makedirs(f"{RESULT_ROOT}/r/nsga", exist_ok=True)
+    os.makedirs(f"{RESULT_ROOT}/f/nsga", exist_ok=True)
+    os.makedirs(f"{RESULT_ROOT}/pareto/nsga", exist_ok=True)
 
 
 def mutation(gene):
@@ -298,9 +308,12 @@ def calc_crowding_distance(population):
 
 
 def main():
+    ensure_dirs()
+    print(f"Writing outputs to {RESULT_ROOT}")
+
     for run in range(run_start, run_end, 1):
 
-        path = f"./result/r/nsga/nsga_{dataset}_{run}.txt" #lấy đường dẫn
+        path = f"{RESULT_ROOT}/r/nsga/nsga_{dataset}_{run}.txt" #lấy đường dẫn
         if os.path.exists(path): #Bỏ qua dataset đã chạy rồi
             print("Skip", dataset, run)
             continue
@@ -344,27 +357,27 @@ def main():
             population = next_population
             archive_f.extend([[ind.f1, ind.f2] for ind in population])
 
-        with open(f"./result/r/nsga/nsga_{dataset}_{run}.txt", "w") as file:
+        with open(f"{RESULT_ROOT}/r/nsga/nsga_{dataset}_{run}.txt", "w") as file:
             pass
 
         for ind in population:
             r = radius_formalize(ind.gene)
-            with open(f"./result/r/nsga/nsga_{dataset}_{run}.txt", "a") as file:
+            with open(f"{RESULT_ROOT}/r/nsga/nsga_{dataset}_{run}.txt", "a") as file:
                 file.write(f"{r}\n")
 
-        with open(f"./result/f/nsga/nsga_{dataset}_{run}.csv", "w") as file:
+        with open(f"{RESULT_ROOT}/f/nsga/nsga_{dataset}_{run}.csv", "w") as file:
             file.write(
                 f"{max([pair[0] for pair in archive_f])} {max(pair[1] for pair in archive_f)}\n"
             )
             for item in archive_f:
                 file.write(f"{item[0]} {item[1]}\n")
 
-        with open("./result/nsga_time.csv", "a") as file:
+        with open(f"{RESULT_ROOT}/nsga_time.csv", "a") as file:
             file.write(
                 f"{pop_size}, {max_gen}, {dataset}, {run}, {time.time() - time_start}\n"
             )
 
-        with open(f"./result/pareto/nsga/nsga_{dataset}_{run}.csv", "w") as file:
+        with open(f"{RESULT_ROOT}/pareto/nsga/nsga_{dataset}_{run}.csv", "w") as file:
             for ind in population:
                 file.write(f"{ind.f1}, {ind.f2}\n")
 

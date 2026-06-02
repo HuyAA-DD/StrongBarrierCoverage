@@ -10,6 +10,9 @@ from gpu_utils import xp, has_gpu
 parser = argparse.ArgumentParser()
 parser.add_argument("dataset", nargs="?", default="150_1")
 parser.add_argument("--gpu", action="store_true", help="use GPU backend when available")
+parser.add_argument("--k", type=str, default="2.0")
+parser.add_argument("--beta", type=str, default="1.0")
+parser.add_argument("--gamma", type=str, default="0.5")
 args = parser.parse_args()
 
 dataset = args.dataset
@@ -26,11 +29,12 @@ pop_size = 32
 max_gen = 10000 # Gốc là 10000
 p_mutation = 0.3
 neighbor_size = 6
-k = 2
-k_minus_1 = k - 1
-beta = 1
-gamma = 0.5
 barrier_length = 1000
+k = float(args.k)
+k_minus_1 = k - 1
+beta = float(args.beta)
+gamma = float(args.gamma)
+RESULT_ROOT = f"./result_{args.gamma}_{args.beta}_{args.k}"
 
 run_start = 0
 run_end = 10 # gốc là 10
@@ -38,6 +42,12 @@ run_end = 10 # gốc là 10
 lamb = [] # lưu trữ các bài toán con 
 z = [None, None] # z lí tưởng 
 z_nad = [None, None] # z tệ nhất 
+
+
+def ensure_dirs():
+    os.makedirs(f"{RESULT_ROOT}/r/moead", exist_ok=True)
+    os.makedirs(f"{RESULT_ROOT}/f/moead", exist_ok=True)
+    os.makedirs(f"{RESULT_ROOT}/pareto/moead", exist_ok=True)
 
 
 def init_lambda(pop_size): # khởi tạo cá bài toán con 
@@ -249,9 +259,12 @@ def init_population(pop_size): #khởi tạo quần thể
 
 
 def main():
+    ensure_dirs()
+    print(f"Writing outputs to {RESULT_ROOT}")
+
     for run in range(run_start, run_end, 1):
         
-        path = f"./result/r/moead/moead_{dataset}_{run}.txt" #lấy đường dẫn
+        path = f"{RESULT_ROOT}/r/moead/moead_{dataset}_{run}.txt" #lấy đường dẫn
         if os.path.exists(path): #Bỏ qua dataset đã chạy rồi
             print("Skip", dataset, run)
             continue
@@ -307,27 +320,27 @@ def main():
 
             archive_f.extend([[ind.f1, ind.f2] for ind in population]) #archive f nhét lần lượt các cá thể của từng thế hệ vào 
 
-        with open(f"./result/r/moead/moead_{dataset}_{run}.txt", "w") as file:
+        with open(f"{RESULT_ROOT}/r/moead/moead_{dataset}_{run}.txt", "w") as file:
             pass
 
         for ind in population:
             r = radius_formalize(ind.gene)
-            with open(f"./result/r/moead/moead_{dataset}_{run}.txt", "a") as file:
+            with open(f"{RESULT_ROOT}/r/moead/moead_{dataset}_{run}.txt", "a") as file:
                 file.write(f"{r}\n") #bán kính của từng sensor trong pareto cuối cùng 
 
-        with open(f"./result/f/moead/moead_{dataset}_{run}.csv", "w") as file:
+        with open(f"{RESULT_ROOT}/f/moead/moead_{dataset}_{run}.csv", "w") as file:
             file.write(
                 f"{max([pair[0] for pair in archive_f])} {max(pair[1] for pair in archive_f)}\n" #nadir point
             )
             for item in archive_f:
                 file.write(f"{item[0]} {item[1]}\n") #vẽ phân bố pareto qua các thế hệ
 
-        with open("./result/moead_time.csv", "a") as file:
+        with open(f"{RESULT_ROOT}/moead_time.csv", "a") as file:
             file.write(
                 f"{pop_size}, {max_gen}, {dataset}, {run}, {time.time() - time_start}\n" #thời gian chạy với các tham số 
             )
 
-        with open(f"./result/pareto/moead/moead_{dataset}_{run}.csv", "w") as file:
+        with open(f"{RESULT_ROOT}/pareto/moead/moead_{dataset}_{run}.csv", "w") as file:
             for ind in population:
                 file.write(f"{ind.f1}, {ind.f2}\n") #biên pareto cuối 
 

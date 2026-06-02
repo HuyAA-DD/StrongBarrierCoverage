@@ -10,6 +10,9 @@ import os
 parser = argparse.ArgumentParser()
 parser.add_argument("dataset", nargs="?", default="100_0")
 parser.add_argument("--gpu", action="store_true", help="use GPU backend when available")
+parser.add_argument("--k", type=float, default=2.0)
+parser.add_argument("--beta", type=float, default=1.0)
+parser.add_argument("--gamma", type=float, default=0.5)
 args = parser.parse_args()
 
 dataset = args.dataset
@@ -31,6 +34,11 @@ k_minus_1 = k - 1
 beta = 1
 gamma = 0.5
 barrier_length = 1000
+k = args.k
+k_minus_1 = k - 1
+beta = args.beta
+gamma = args.gamma
+RESULT_ROOT = f"./result_{gamma}_{beta}_{k}"
 
 run_start = 0
 run_end = 10
@@ -421,16 +429,16 @@ def update_pbest(particle):
 # Main
 # =========================================================
 def ensure_dirs():
-    os.makedirs("./result/r/nspso", exist_ok=True)
-    os.makedirs("./result/f/nspso", exist_ok=True)
-    os.makedirs("./result/pareto/nspso", exist_ok=True)
+    os.makedirs(f"{RESULT_ROOT}/r/nspso", exist_ok=True)
+    os.makedirs(f"{RESULT_ROOT}/f/nspso", exist_ok=True)
+    os.makedirs(f"{RESULT_ROOT}/pareto/nspso", exist_ok=True)
 
 
 def main():
     ensure_dirs()
 
     for run in range(run_start, run_end):
-        path = f"./result/r/nspso/nspso_{dataset}_{run}.txt"
+        path = f"{RESULT_ROOT}/r/nspso/nspso_{dataset}_{run}.txt"
         if os.path.exists(path):
             print("Skip", dataset, run)
             continue
@@ -470,12 +478,12 @@ def main():
             archive = update_archive(archive, candidates, archive_max_size)
             archive_f.extend((item.f1, item.f2) for item in archive)
 
-        with open(f"./result/r/nspso/nspso_{dataset}_{run}.txt", "w") as file:
+        with open(f"{RESULT_ROOT}/r/nspso/nspso_{dataset}_{run}.txt", "w") as file:
             for item in archive:
                 r = radius_formalize(item.gene)
                 file.write(f"{r}\n")
 
-        with open(f"./result/f/nspso/nspso_{dataset}_{run}.csv", "w") as file:
+        with open(f"{RESULT_ROOT}/f/nspso/nspso_{dataset}_{run}.csv", "w") as file:
             if archive_f:
                 file.write(f"{max(x[0] for x in archive_f)} {max(x[1] for x in archive_f)}\n")
                 for item in archive_f:
@@ -483,10 +491,10 @@ def main():
             else:
                 file.write("0 0\n")
 
-        with open("./result/nspso_time.csv", "a") as file:
+        with open(f"{RESULT_ROOT}/nspso_time.csv", "a") as file:
             file.write(f"{pop_size}, {max_gen}, {dataset}, {run}, {time.time() - time_start}\n")
 
-        with open(f"./result/pareto/nspso/nspso_{dataset}_{run}.csv", "w") as file:
+        with open(f"{RESULT_ROOT}/pareto/nspso/nspso_{dataset}_{run}.csv", "w") as file:
             for item in archive:
                 file.write(f"{item.f1}, {item.f2}\n")
 

@@ -3,6 +3,11 @@ set -euo pipefail
 
 datasets=(100_0 100_1 100_2 100_3 100_4 100_5 100_6 100_7 100_8 100_9 150_0 150_1 150_2 150_3 150_4 150_5 150_6 150_7 150_8 150_9 200_0 200_1 200_2 200_3 200_4 200_5 200_6 200_7 200_8 200_9 250_0 250_1 250_2 250_3 250_4 250_5 250_6 250_7 250_8 250_9 300_1 300_2 300_3 300_4 300_5 300_6 300_7 300_8 300_9)
 
+# Default problem parameters, override per run as needed.
+GAMMA=${GAMMA:-0.5}
+BETA=${BETA:-1.0}
+K=${K:-2.0}
+
 # Comma-separated GPU list, e.g. GPU_IDS=0,1,2
 gpu_ids_csv="${GPU_IDS:-0}"
 IFS=',' read -r -a gpu_ids <<< "$gpu_ids_csv"
@@ -60,9 +65,9 @@ run_dataset() {
   local dataset="$1"
   local gpu_id="$2"
 
-  CUDA_VISIBLE_DEVICES="$gpu_id" "$PYTHON_BIN" moead_exp.py "$dataset" --gpu
-  CUDA_VISIBLE_DEVICES="$gpu_id" "$PYTHON_BIN" nsga_exp.py "$dataset" --gpu
-  CUDA_VISIBLE_DEVICES="$gpu_id" "$PYTHON_BIN" nspso_exp4.py "$dataset" --gpu
+  CUDA_VISIBLE_DEVICES="$gpu_id" "$PYTHON_BIN" moead_exp.py "$dataset" --gpu --gamma "$GAMMA" --beta "$BETA" --k "$K"
+  CUDA_VISIBLE_DEVICES="$gpu_id" "$PYTHON_BIN" nsga_exp.py "$dataset" --gpu --gamma "$GAMMA" --beta "$BETA" --k "$K"
+  CUDA_VISIBLE_DEVICES="$gpu_id" "$PYTHON_BIN" nspso_exp.py "$dataset" --gpu --gamma "$GAMMA" --beta "$BETA" --k "$K"
 }
 
 for idx in "${!datasets[@]}"; do
@@ -82,7 +87,7 @@ for idx in "${!datasets[@]}"; do
   else
     timestamp="$(date +"%Y-%m-%dT%H:%M:%S")"
   fi
-  echo "$timestamp dataset=$dataset gpu=$gpu_id pid=$pid" >> "$RUN_PIDS_LOG"
+  echo "$timestamp dataset=$dataset gpu=$gpu_id gamma=$GAMMA beta=$BETA k=$K pid=$pid" >> "$RUN_PIDS_LOG"
 done
 
 wait

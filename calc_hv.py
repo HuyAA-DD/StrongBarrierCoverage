@@ -84,9 +84,8 @@ nsga_files = [
 
 
 nspso_files = [
-    f"./result/f/nspso/nspso_{dataset}_{run}.csv"
+    f"./result/f/nspso/nspso_{dataset}_15.csv"
     for dataset in datasets
-    for run in range(num_runs)
 ]
 
 mean_hv_moead, std_hv_moead = calculate_statistics(moead_files)
