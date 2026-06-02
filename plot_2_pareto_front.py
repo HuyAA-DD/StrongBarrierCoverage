@@ -3,17 +3,13 @@ import matplotlib.pyplot as plt
 
 dataset = 100
 algos = ["moead", "nsga", "nspso"]
-subset = 7
+subset = 9
 
-filenames = [
-    f"./result/pareto/approx/moead_{dataset}_{subset}.csv",
-    f"./result/pareto/approx/nsga_{dataset}_{subset}.csv",
-    f"./result/pareto/approx/{dataset}_{subset}.csv",
-]
+filenames = [f"./result/pareto/approx/{algo}_{dataset}_{subset}.csv" for algo in algos]
 
-colors = ["r", "b", "g"]
-markers = ["o", "D", "^"]
-lines = ["-", "--", ":"]
+colors = ["r", "b" , "g"]
+markers = ["^", "v", "x"]
+lines = ["-", "--", "-"]
 plt.figure(figsize=(10, 9))
 
 for i, filename in enumerate(filenames):

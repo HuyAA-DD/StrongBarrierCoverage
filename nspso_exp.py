@@ -8,7 +8,7 @@ from gpu_utils import xp, has_gpu
 import os
 
 parser = argparse.ArgumentParser()
-parser.add_argument("dataset", nargs="?", default="100_0")
+parser.add_argument("dataset", nargs="?", default="300_0")
 parser.add_argument("--gpu", action="store_true", help="use GPU backend when available")
 parser.add_argument("--k", type=float, default=2.0)
 parser.add_argument("--beta", type=float, default=1.0)
@@ -41,7 +41,7 @@ gamma = args.gamma
 RESULT_ROOT = f"./result_{gamma}_{beta}_{k}"
 
 run_start = 0
-run_end = 10
+run_end = 1
 
 # ====== NSPSO params ======
 archive_max_size = pop_size
@@ -461,9 +461,6 @@ def main():
                 print("-nspso", generation)
 
             inertia_w = w_max - (w_max - w_min) * (generation / max_gen)
-
-            if archive:
-                calc_crowding_distance(archive)
 
             for p in swarm:
                 leader = choose_leader(archive)
