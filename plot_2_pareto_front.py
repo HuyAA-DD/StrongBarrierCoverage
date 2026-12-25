@@ -1,15 +1,21 @@
 import pandas as pd
 import matplotlib.pyplot as plt
+import os
 
-dataset = 100
-algos = ["moead", "nsga", "nspso"]
-subset = 9
+dataset = 200
+algos = ["nsga", "weak_decoder"]
+subset = 5
+result_root = os.environ.get("RESULT_ROOT", "./result")
 
-filenames = [f"./result/pareto/approx/{algo}_{dataset}_{subset}.csv" for algo in algos]
+filenames = [
+    f"{result_root}/pareto/approx/{algo}_{dataset}_{subset}.csv"
+    for algo in algos
+]
 
-colors = ["r", "b" , "g"]
-markers = ["^", "v", "x"]
-lines = ["-", "--", "-"]
+labels = ["RDC-NSGA-II", "Common-radius decoder"]
+colors = ["#0072B2", "#CC79A7"]
+markers = ["D", "s"]
+lines = ["--", ":"]
 plt.figure(figsize=(10, 9))
 
 for i, filename in enumerate(filenames):
@@ -17,7 +23,7 @@ for i, filename in enumerate(filenames):
     plt.scatter(
         df["f1"],
         df["f2"],
-        label=algos[i],
+        label=labels[i],
         color=colors[i],
         marker=markers[i],
         s=70,
@@ -35,4 +41,9 @@ plt.ylabel("Total energy consumption", fontsize=14)
 plt.legend(fontsize=19)
 plt.grid(True)
 plt.tight_layout()
+plt.savefig(
+    f"pareto_front_nsga_vs_weak_decoder_{dataset}_{subset}.png",
+    dpi=300,
+    bbox_inches="tight",
+)
 plt.show()

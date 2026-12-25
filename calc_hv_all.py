@@ -1,3 +1,5 @@
+import os
+
 import numpy as np
 import pandas as pd
 from pygmo import hypervolume
@@ -9,6 +11,7 @@ max_generation = 10000
 dts_list = [100, 150, 200, 250, 300]
 num_subdatasets = 10
 num_runs = 10
+result_root = os.environ.get("RESULT_ROOT", "./result")
 
 
 def load_data(file_name):
@@ -79,7 +82,7 @@ def build_files(algorithm):
         for dataset in datasets:
             for run in range(num_runs):
                 files.append(
-                    f"./result/f/{algorithm}/{algorithm}_{dataset}_{run}.csv"
+                    f"{result_root}/f/{algorithm}/{algorithm}_{dataset}_{run}.csv"
                 )
 
     return files
@@ -88,10 +91,14 @@ def build_files(algorithm):
 moead_files = build_files("moead")
 nsga_files = build_files("nsga")
 nspso_files = build_files("nspso")
+weak_decoder_files = build_files("weak_decoder")
 
 mean_hv_moead, std_hv_moead = calculate_statistics(moead_files)
 mean_hv_nsga, std_hv_nsga = calculate_statistics(nsga_files)
 mean_hv_nspso, std_hv_nspso = calculate_statistics(nspso_files)
+mean_hv_weak_decoder, std_hv_weak_decoder = calculate_statistics(
+    weak_decoder_files
+)
 
 
 plt.figure(figsize=(12, 6))
@@ -111,6 +118,21 @@ plt.fill_between(
     mean_hv_moead + std_hv_moead,
     color="lightcoral",
     alpha=0.3
+)
+
+plt.plot(
+    mean_hv_weak_decoder,
+    label="Weak Decoder Mean",
+    color="magenta",
+    linestyle=":",
+    linewidth=2,
+)
+plt.fill_between(
+    x,
+    mean_hv_weak_decoder - std_hv_weak_decoder,
+    mean_hv_weak_decoder + std_hv_weak_decoder,
+    color="plum",
+    alpha=0.3,
 )
 
 plt.plot(
@@ -149,4 +171,5 @@ plt.title("Overall Hypervolume Convergence over All Datasets", fontsize=16)
 plt.legend(fontsize=14, loc="lower right")
 plt.grid(True, alpha=0.3)
 plt.tight_layout()
+plt.savefig("hv_all.png", dpi=300, bbox_inches="tight")
 plt.show()

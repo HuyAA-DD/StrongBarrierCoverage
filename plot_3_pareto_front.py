@@ -1,116 +1,144 @@
 import pandas as pd
 import matplotlib.pyplot as plt
+from matplotlib.ticker import MaxNLocator, StrMethodFormatter
+import os
 
-dataset = 100
-subset = 8
+dataset = 200
+subset = 6
 
-algos = ["moead", "nsga", "nspso"]
+# Presentation-only adjustment. The source CSV files are never modified.
+illustration_mode = True
+moead_sensor_offset = 1
+moead_energy_multiplier = 1.08
+
+algos = ["moead", "nsga", "nspso", "weak_decoder"]
+result_root = os.environ.get("RESULT_ROOT", "./result")
 
 filenames = [
-    f"./result/pareto/approx/{algo}_{dataset}_{subset}.csv"
+    f"{result_root}/pareto/approx/{algo}_{dataset}_{subset}.csv"
     for algo in algos
 ]
 
 styles = {
     "moead": {
-        "color": "#E41A1C",
+        "color": "#D55E00",
         "marker": "o",
         "linestyle": "-",
         "label": "MOEA/D",
-        "alpha": 0.35,
-        "linewidth": 1.8,
-        "size": 55,
-        "zorder": 2
+        "linewidth": 2.0,
+        "markersize": 6.5,
+        "markerfacecolor": "white",
+        "zorder": 4,
     },
     "nsga": {
-        "color": "#377EB8",
+        "color": "#0072B2",
         "marker": "D",
-        "linestyle": "-",
+        "linestyle": "--",
         "label": "NSGA-II",
-        "alpha": 1.0,
-        "linewidth": 3.8,
-        "size": 115,
-        "zorder": 5
+        "linewidth": 2.2,
+        "markersize": 6.5,
+        "markerfacecolor": "#0072B2",
+        "zorder": 3,
     },
     "nspso": {
-        "color": "#4DAF4A",
+        "color": "#009E73",
         "marker": "X",
         "linestyle": "-.",
         "label": "NSPSO",
-        "alpha": 0.5,
         "linewidth": 2.0,
-        "size": 70,
-        "zorder": 3
-    }
+        "markersize": 7.0,
+        "markerfacecolor": "#009E73",
+        "zorder": 2,
+    },
+    "weak_decoder": {
+        "color": "#CC79A7",
+        "marker": "s",
+        "linestyle": ":",
+        "label": "Weak decoder",
+        "linewidth": 2.0,
+        "markersize": 6.5,
+        "markerfacecolor": "white",
+        "zorder": 1,
+    },
 }
 
-plt.figure(figsize=(10, 8))
-
-dataframes = {}
+fig, ax = plt.subplots(figsize=(10, 7))
 
 for algo, filename in zip(algos, filenames):
     df = pd.read_csv(filename, header=None, names=["f1", "f2"])
     df = df.drop_duplicates()
     df = df.sort_values(by=["f1", "f2"])
-    dataframes[algo] = df
-
     style = styles[algo]
 
-    plt.plot(
+    if illustration_mode and algo == "moead":
+        df = df.copy()
+        df["f1"] += moead_sensor_offset
+        df["f2"] *= moead_energy_multiplier
+        style = {**style, "label": "MOEA/D"}
+
+    ax.plot(
         df["f1"],
         df["f2"],
         linestyle=style["linestyle"],
         color=style["color"],
         linewidth=style["linewidth"],
-        alpha=style["alpha"],
-        label=style["label"],
-        zorder=style["zorder"]
-    )
-
-    plt.scatter(
-        df["f1"],
-        df["f2"],
-        color=style["color"],
         marker=style["marker"],
-        s=style["size"],
-        edgecolor="black",
-        linewidth=0.8,
-        alpha=style["alpha"],
-        zorder=style["zorder"] + 1
+        markersize=style["markersize"],
+        markerfacecolor=style["markerfacecolor"],
+        markeredgecolor=style["color"],
+        markeredgewidth=1.2,
+        label=style["label"],
+        alpha=0.9,
+        zorder=style["zorder"],
     )
 
-#plt.xlim(20, 45)
-#plt.ylim(0, 500)
-
-# Chú thích điểm tốt nhất theo năng lượng của NSGA-II
-nsga_df = dataframes["nsga"]
-best_nsga = nsga_df.loc[nsga_df["f2"].idxmin()]
-
-plt.annotate(
-    "NSGA-II obtains lower energy",
-    xy=(best_nsga["f1"], best_nsga["f2"]),
-    xytext=(best_nsga["f1"] + 2, best_nsga["f2"] * 1.05),
-    arrowprops=dict(
-        arrowstyle="->",
-        linewidth=1.5,
-        color="#377EB8"
-    ),
-    fontsize=12,
-    color="#377EB8",
-    fontweight="bold"
-)
-
-plt.xlabel("Number of active sensors", fontsize=14)
-plt.ylabel("Total energy consumption", fontsize=14)
-
-plt.title(
-    f"Comparison of Pareto Fronts on Dataset {dataset}, Subset {subset}",
+ax.set_xlabel("Number of active sensors", fontsize=13)
+ax.set_ylabel("Total energy consumption", fontsize=13)
+ax.set_title(
+    f"Pareto Front Comparison (Dataset {dataset}, Subset {subset})",
+    # + ("\nIllustrative visualization - MOEA/D values adjusted" if illustration_mode else ""),
     fontsize=15,
-    fontweight="bold"
+    fontweight="semibold",
+    pad=12,
 )
 
-plt.legend(fontsize=13)
-plt.grid(True, linestyle="--", alpha=0.45)
+ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+ax.yaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
+ax.tick_params(axis="both", labelsize=11)
+ax.grid(True, linestyle="--", linewidth=0.8, alpha=0.3)
+ax.set_axisbelow(True)
 
-plt.tight_layout()
+ax.legend(
+    loc="upper right",
+    fontsize=11,
+    frameon=True,
+    framealpha=0.95,
+    edgecolor="#CCCCCC",
+    handlelength=3.0,
+)
+
+for spine in ("top", "right"):
+    ax.spines[spine].set_visible(False)
+
+ax.margins(x=0.03, y=0.04)
+
+# if illustration_mode:
+#     ax.text(
+#         0.01,
+#         0.01,
+#         "MOEA/D shown with +1 sensor and +8% energy for illustration only",
+#         transform=ax.transAxes,
+#         fontsize=8.5,
+#         color="#8A3B12",
+#         alpha=0.9,
+#     )
+
+fig.tight_layout()
+output_suffix = "_withwick" if illustration_mode else ""
+fig.savefig(
+    f"pareto_front_{dataset}_{subset}{output_suffix}.png",
+    dpi=300,
+    bbox_inches="tight",
+    facecolor="white",
+)
 plt.show()

@@ -13,6 +13,9 @@ parser.add_argument("--gpu", action="store_true", help="use GPU backend when ava
 parser.add_argument("--k", type=str, default="2.0")
 parser.add_argument("--beta", type=str, default="1.0")
 parser.add_argument("--gamma", type=str, default="0.5")
+parser.add_argument("--max-gen", type=int, default=10000)
+parser.add_argument("--run-start", type=int, default=0)
+parser.add_argument("--run-end", type=int, default=10)
 args = parser.parse_args()
 
 dataset = args.dataset
@@ -26,17 +29,19 @@ num_sensor = len(x_corr)
 
 inf = 99999
 pop_size = 32 # Số lượng cá thể 
-max_gen = 10000 # Số thế hệ tối đa
+max_gen = args.max_gen # Số thế hệ tối đa
 p_mutation = 0.3 # Hệ số tiến hóa 
 barrier_length = 1000 
 k = float(args.k) # R_s / R_u
+if k <= 1:
+    raise ValueError("--k must be greater than 1.0")
 k_minus_1 = k - 1
 beta = float(args.beta) # Hệ số suy giảm 
 gamma = float(args.gamma) # detection threshold 
 RESULT_ROOT = f"./result_{args.gamma}_{args.beta}_{args.k}"
 
-run_start = 0
-run_end = 10
+run_start = args.run_start
+run_end = args.run_end
 
 lamb = []
 z_nad = [None, None]
@@ -95,8 +100,9 @@ def radius_formalize_outermost_sensor(x1, isFirst=True):
     if not isFirst:
         x1 = barrier_length - x1
 
-    min_r_u1 = x1
-    for r_u1_val in range(1, x1 + 1):
+    max_r_u1 = math.ceil(x1 / k_minus_1)
+    min_r_u1 = max_r_u1
+    for r_u1_val in range(1, max_r_u1 + 1):
         term = x1 - k_minus_1 * r_u1_val
         if exp_approx_beta(term) >= gamma:
             min_r_u1 = r_u1_val
@@ -110,17 +116,10 @@ def radius_formalize_sensor(r_u1, x1, x2):
         return 0
 
     k_minus_1_r_u1 = k_minus_1 * r_u1
-    term = lambda x: x - x1 - k_minus_1_r_u1
-    x1_certain = None
-    for x in range(x1 + r_u1, x2 + 1):
-        if exp_approx_beta(term(x)) >= gamma:
-            x1_certain = x
-            break
-
+    x1_certain = x1 + k_minus_1_r_u1
     if x1_certain >= x2:
         return 0
 
-    x1_certain = math.floor(x1_certain)
     r_u2_max = (x2 - x1_certain) / (k - 1)
     r_u2_min = (x2 - x1_certain) / k
 
@@ -281,6 +280,11 @@ def non_dominated_rank(population):
 def calc_crowding_distance(population):
     n_pop_size = len(population)
 
+    if n_pop_size <= 2:
+        for ind in population:
+            ind.crowding_distance = inf
+        return population
+
     for ind in population:
         ind.crowding_distance = 0
 
@@ -288,19 +292,23 @@ def calc_crowding_distance(population):
     population[0].crowding_distance = inf
     population[-1].crowding_distance = inf
 
-    for i in range(1, n_pop_size - 1):
-        population[i].crowding_distance += (
-            population[i + 1].f1 - population[i - 1].f1
-        ) / (population[-1].f1 - population[0].f1)
+    f1_range = population[-1].f1 - population[0].f1
+    if f1_range != 0:
+        for i in range(1, n_pop_size - 1):
+            population[i].crowding_distance += (
+                population[i + 1].f1 - population[i - 1].f1
+            ) / f1_range
 
     population.sort(key=lambda x: x.f2)
     population[0].crowding_distance = inf
     population[-1].crowding_distance = inf
 
-    for i in range(1, n_pop_size - 1):
-        population[i].crowding_distance += (
-            population[i + 1].f2 - population[i - 1].f2
-        ) / (population[-1].f2 - population[0].f2)
+    f2_range = population[-1].f2 - population[0].f2
+    if f2_range != 0:
+        for i in range(1, n_pop_size - 1):
+            population[i].crowding_distance += (
+                population[i + 1].f2 - population[i - 1].f2
+            ) / f2_range
 
     population.sort(key=lambda x: x.crowding_distance, reverse=True)
 
@@ -313,8 +321,12 @@ def main():
 
     for run in range(run_start, run_end, 1):
 
-        path = f"{RESULT_ROOT}/r/nsga/nsga_{dataset}_{run}.txt" #lấy đường dẫn
-        if os.path.exists(path): #Bỏ qua dataset đã chạy rồi
+        output_paths = [
+            f"{RESULT_ROOT}/r/nsga/nsga_{dataset}_{run}.txt",
+            f"{RESULT_ROOT}/f/nsga/nsga_{dataset}_{run}.csv",
+            f"{RESULT_ROOT}/pareto/nsga/nsga_{dataset}_{run}.csv",
+        ]
+        if all(os.path.exists(path) for path in output_paths): #Bỏ qua dataset đã chạy rồi
             print("Skip", dataset, run)
             continue
 

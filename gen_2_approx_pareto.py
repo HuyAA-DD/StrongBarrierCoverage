@@ -1,9 +1,14 @@
 import glob
+import os
 import numpy as np
 import pandas as pd
 
 datasets = ["100", "150", "200", "250", "300"]
-algos = ["moead", "nsga", "nspso"]
+algos = ["moead", "nsga", "nspso", "weak_decoder"]
+RESULT_ROOT = os.environ.get("RESULT_ROOT", "./result")
+APPROX_DIR = f"{RESULT_ROOT}/pareto/approx"
+
+os.makedirs(APPROX_DIR, exist_ok=True)
 
 
 def is_pareto_efficient(costs):
@@ -26,13 +31,17 @@ for i in range(0, 10):
     for dataset in datasets:
         for algo in algos:
             file_paths = glob.glob(
-                f"./result/pareto/{algo}/{algo}_{dataset}_{i}*.csv"
+                f"{RESULT_ROOT}/pareto/{algo}/{algo}_{dataset}_{i}*.csv"
             )
 
             all_points = []
             for file_path in file_paths:
                 data = pd.read_csv(file_path, header=None, names=["f1", "f2"])
                 all_points.append(data)
+
+            if not all_points:
+                print(f"No files found for {algo} on dataset {dataset}_{i}; skipped.")
+                continue
 
             combined_data = pd.concat(all_points, ignore_index=True).drop_duplicates()
 
@@ -43,6 +52,6 @@ for i in range(0, 10):
                 by=["f1", "f2"], ascending=[False, True]
             )
 
-            output_path = f"./result/pareto/approx/{algo}_{dataset}_{i}.csv"
+            output_path = f"{APPROX_DIR}/{algo}_{dataset}_{i}.csv"
             pareto_front_sorted.to_csv(output_path, index=False, header=False, sep=",")
             print("Pareto front saved to:", output_path)

@@ -75,13 +75,14 @@ def radius_formalize_outermost_sensor(x1, isFirst=True):
     if not isFirst:
         x1 = barrier_length - x1
 
-    for r_u1_val in range(1, x1 + 1):
+    max_r_u1 = math.ceil(x1 / k_minus_1)
+    for r_u1_val in range(1, max_r_u1 + 1):
         term = x1 - k_minus_1 * r_u1_val
 
         if exp_approx_beta(term) >= gamma:
             return r_u1_val
 
-    return x1
+    return max_r_u1
 
 
 def radius_formalize_sensor(r_u1, x1, x2):
@@ -89,17 +90,9 @@ def radius_formalize_sensor(r_u1, x1, x2):
         return 0
 
     k_minus_1_r_u1 = k_minus_1 * r_u1
-    x1_certain = None
-
-    for x in range(x1 + r_u1, x2 + 1):
-        if exp_approx_beta(x - x1 - k_minus_1_r_u1) >= gamma:
-            x1_certain = x
-            break
-
-    if x1_certain is None or x1_certain >= x2:
+    x1_certain = x1 + k_minus_1_r_u1
+    if x1_certain >= x2:
         return 0
-
-    x1_certain = math.floor(x1_certain)
 
     r_u2_max = (x2 - x1_certain) / (k - 1)
     r_u2_min = (x2 - x1_certain) / k

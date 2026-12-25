@@ -1,4 +1,23 @@
+# Editor / Python
 .vscode
-*.log
-_pycache__/
+__pycache__/
 *.pyc
+
+# Logs & nohup output
+*.log
+*.out
+
+# Office lock files
+~$*
+
+# Experiment results (folders)
+result/
+result_*/
+
+# Generated plots & summary tables (outputs of calc_*/plot_* scripts)
+hv_*.png
+sensor_*_run*_sol*.png
+hv_*summary*.csv
+hv_all_shared_curve.csv
+igd_summary_by_dataset.csv
+k_sensitivity_*_summary.csv

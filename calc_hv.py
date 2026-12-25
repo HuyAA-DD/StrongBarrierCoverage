@@ -1,3 +1,5 @@
+import os
+
 import numpy as np
 import pandas as pd
 from pygmo import hypervolume
@@ -5,9 +7,10 @@ import matplotlib.pyplot as plt
 
 pop_size = 32
 max_generation = 10000
-dts = 300 #gốc là 100
+dts = 250 #gốc là 100
 datasets = [f"{dts}_{i}" for i in range(10)] #gốc là range 10
 num_runs = 10
+result_root = os.environ.get("RESULT_ROOT", "./result")
 
 
 def load_data(file_name):
@@ -44,20 +47,26 @@ def calculate_statistics(filenames):
 
 
 moead_files = [
-    f"./result/f/moead/moead_{dataset}_{i}.csv" #f"./result/f/moead/{dts}/moead_{dataset}_{i}.csv"
+    f"{result_root}/f/moead/moead_{dataset}_{i}.csv"
     for dataset in datasets
     for i in range(num_runs)
 ]
 
 
 nsga_files = [
-    f"./result/f/nsga/nsga_{dataset}_{i}.csv" #f"./result/f/nsga/{dts}/nsga_{dataset}_{i}.csv"
+    f"{result_root}/f/nsga/nsga_{dataset}_{i}.csv"
     for dataset in datasets
     for i in range(num_runs)
 ]
 
 nspso_files = [
-    f"./result/f/nspso/nspso_{dataset}_{i}.csv" 
+    f"{result_root}/f/nspso/nspso_{dataset}_{i}.csv"
+    for dataset in datasets
+    for i in range(num_runs)
+]
+
+weak_decoder_files = [
+    f"{result_root}/f/weak_decoder/weak_decoder_{dataset}_{i}.csv"
     for dataset in datasets
     for i in range(num_runs)
 ]
@@ -65,6 +74,9 @@ nspso_files = [
 mean_hv_moead, std_hv_moead = calculate_statistics(moead_files)
 mean_hv_nsga, std_hv_nsga = calculate_statistics(nsga_files)
 mean_hv_nspso, std_hv_nspso = calculate_statistics(nspso_files)
+mean_hv_weak_decoder, std_hv_weak_decoder = calculate_statistics(
+    weak_decoder_files
+)
 
 # Plot the results for both algorithms
 plt.figure(figsize=(12, 6))
@@ -75,6 +87,21 @@ plt.fill_between(
     mean_hv_moead - std_hv_moead,
     mean_hv_moead + std_hv_moead,
     color="lightcoral",
+    alpha=0.3,
+)
+
+plt.plot(
+    mean_hv_weak_decoder,
+    label="Weak Decoder Mean",
+    color="magenta",
+    linestyle=":",
+    linewidth=2,
+)
+plt.fill_between(
+    range(max_generation),
+    mean_hv_weak_decoder - std_hv_weak_decoder,
+    mean_hv_weak_decoder + std_hv_weak_decoder,
+    color="plum",
     alpha=0.3,
 )
 
@@ -101,4 +128,5 @@ plt.xlabel("Generation", fontsize=14)
 plt.ylabel("Hyper Volume", fontsize=14)
 plt.legend(fontsize=20,loc="lower right")
 #plt.legend(loc="lower right")
+plt.savefig(f"hv_noshared_only_{dts}.png", dpi=300, bbox_inches="tight")
 plt.show()

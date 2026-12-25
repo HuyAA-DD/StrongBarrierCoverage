@@ -1,8 +1,14 @@
 import glob
+import os
 import numpy as np
 import pandas as pd
 
 datasets = ["100", "150", "200", "250", "300"]
+algorithms = ["moead", "nsga", "nspso", "weak_decoder"]
+RESULT_ROOT = os.environ.get("RESULT_ROOT", "./result")
+APPROX_DIR = f"{RESULT_ROOT}/pareto/approx"
+
+os.makedirs(APPROX_DIR, exist_ok=True)
 
 
 def is_pareto_efficient(costs):
@@ -27,19 +33,14 @@ def is_pareto_efficient(costs):
 
 for dataset in datasets:
     for i in range(10):
-        file_paths_moead = glob.glob(
-            f"./result/pareto/moead/moead_{dataset}_{i}*.csv"
-        )
-
-        file_paths_nsga = glob.glob(
-            f"./result/pareto/nsga/nsga_{dataset}_{i}*.csv"
-        )
-
-        file_paths_nspso = glob.glob(
-            f"./result/pareto/nspso/nspso_{dataset}_{i}*.csv"
-        )
-
-        file_paths = file_paths_moead + file_paths_nsga + file_paths_nspso
+        file_paths = []
+        for algorithm in algorithms:
+            file_paths.extend(
+                glob.glob(
+                    f"{RESULT_ROOT}/pareto/{algorithm}/"
+                    f"{algorithm}_{dataset}_{i}_*.csv"
+                )
+            )
 
         print("Found files:", file_paths)
 
@@ -67,7 +68,7 @@ for dataset in datasets:
             ascending=[False, True]
         )
 
-        output_path = f"./result/pareto/approx/{dataset}_{i}.csv"
+        output_path = f"{APPROX_DIR}/{dataset}_{i}.csv"
 
         pareto_front_sorted.to_csv(
             output_path,

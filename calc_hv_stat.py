@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 from pygmo import hypervolume
+import os
 
 pop_size = 32
 max_generation = 10000
@@ -8,6 +9,13 @@ dts_list = [100, 150, 200, 250, 300]
 
 num_subdatasets = 10
 num_runs = 10
+result_root = os.environ.get("RESULT_ROOT", "./result")
+algorithms = {
+    "moead": "MOEA/D",
+    "nsga": "RDC-NSGA-II",
+    "nspso": "NSPSO",
+    "weak_decoder": "Weak decoder",
+}
 
 
 def load_data(file_name):
@@ -76,7 +84,7 @@ def build_files(algorithm, dts):
     datasets = [f"{dts}_{i}" for i in range(num_subdatasets)]
 
     files = [
-        f"./result/f/{algorithm}/{algorithm}_{dataset}_{run}.csv"
+        f"{result_root}/f/{algorithm}/{algorithm}_{dataset}_{run}.csv"
         for dataset in datasets
         for run in range(num_runs)
     ]
@@ -87,32 +95,16 @@ def build_files(algorithm, dts):
 results = []
 
 for dts in dts_list:
-    moead_files = build_files("moead", dts)
-    nsga_files = build_files("nsga", dts)
-    nspso_files = build_files("nspso", dts)
-
-    moead_mean, moead_std, moead_best, moead_worst = calculate_hv_statistics(moead_files)
-    nsga_mean, nsga_std, nsga_best, nsga_worst = calculate_hv_statistics(nsga_files)
-    nspso_mean, nspso_std, nspso_best, nspso_worst = calculate_hv_statistics(nspso_files)
-
-    results.append({
-        "Dataset": dts,
-
-        "MOEA/D Mean": moead_mean,
-        "MOEA/D Std": moead_std,
-        "MOEA/D Best": moead_best,
-        "MOEA/D Worst": moead_worst,
-
-        "NSGA-II Mean": nsga_mean,
-        "NSGA-II Std": nsga_std,
-        "NSGA-II Best": nsga_best,
-        "NSGA-II Worst": nsga_worst,
-
-        "NSPSO Mean": nspso_mean,
-        "NSPSO Std": nspso_std,
-        "NSPSO Best": nspso_best,
-        "NSPSO Worst": nspso_worst,
-    })
+    row = {"Dataset": dts}
+    for algorithm, label in algorithms.items():
+        mean, std, best, worst = calculate_hv_statistics(
+            build_files(algorithm, dts)
+        )
+        row[f"{label} Mean"] = mean
+        row[f"{label} Std"] = std
+        row[f"{label} Best"] = best
+        row[f"{label} Worst"] = worst
+    results.append(row)
 
 
 df = pd.DataFrame(results)

@@ -8,36 +8,43 @@ import os
 from gpu_utils import xp, has_gpu
 
 parser = argparse.ArgumentParser()
-parser.add_argument("dataset", nargs="?", default="150_1")
+parser.add_argument("dataset", nargs="?", default="250_0")
 parser.add_argument("--gpu", action="store_true", help="use GPU backend when available")
-parser.add_argument("--k", type=str, default="2.0")
+parser.add_argument("--k", type=str, default="1.5")
 parser.add_argument("--beta", type=str, default="1.0")
 parser.add_argument("--gamma", type=str, default="0.5")
+parser.add_argument("--max-gen", type=int, default=10000)
+parser.add_argument("--run-start", type=int, default=0)
+parser.add_argument("--run-end", type=int, default=10)
+parser.add_argument("--progress-interval", type=int, default=100)
 args = parser.parse_args()
 
 dataset = args.dataset
 USE_GPU = args.gpu and has_gpu
 
 input_file = f"./dataset/{dataset}.txt"
-print("moead", dataset, "backend=GPU" if USE_GPU else "backend=CPU")
+print("moead", dataset, "backend=GPU" if USE_GPU else "backend=CPU", flush=True)
 
 x_corr = np.loadtxt(input_file, dtype=int)
 num_sensor = len(x_corr)
 
 inf = 99999
 pop_size = 32 
-max_gen = 10000 # Gốc là 10000
+max_gen = args.max_gen # Gốc là 10000
 p_mutation = 0.3
 neighbor_size = 6
 barrier_length = 1000
 k = float(args.k)
+if k <= 1:
+    raise ValueError("--k must be greater than 1.0")
 k_minus_1 = k - 1
 beta = float(args.beta)
 gamma = float(args.gamma)
 RESULT_ROOT = f"./result_{args.gamma}_{args.beta}_{args.k}"
 
-run_start = 0
-run_end = 10 # gốc là 10
+run_start = args.run_start
+run_end = args.run_end # gốc là 10
+progress_interval = args.progress_interval
 
 lamb = [] # lưu trữ các bài toán con 
 z = [None, None] # z lí tưởng 
@@ -118,8 +125,9 @@ def radius_formalize_outermost_sensor(x1, isFirst=True):
     if not isFirst:
         x1 = barrier_length - x1
 
-    min_r_u1 = x1
-    for r_u1_val in range(1, x1 + 1):
+    max_r_u1 = math.ceil(x1 / k_minus_1)
+    min_r_u1 = max_r_u1
+    for r_u1_val in range(1, max_r_u1 + 1):
         term = x1 - k_minus_1 * r_u1_val
         if exp_approx_beta(term) >= gamma:
             min_r_u1 = r_u1_val
@@ -129,22 +137,14 @@ def radius_formalize_outermost_sensor(x1, isFirst=True):
 
 
 def radius_formalize_sensor(r_u1, x1, x2):
-    k_minus_1 = k - 1
     if x1 + r_u1 * k_minus_1 >= x2:
         return 0
 
     k_minus_1_r_u1 = k_minus_1 * r_u1
-    term = lambda x: x - x1 - k_minus_1_r_u1
-    x1_certain = None
-    for x in range(x1 + r_u1, x2 + 1):
-        if exp_approx_beta(term(x)) >= gamma:
-            x1_certain = x
-            break
-
+    x1_certain = x1 + k_minus_1_r_u1
     if x1_certain >= x2:
         return 0
 
-    x1_certain = math.floor(x1_certain)
     r_u2_max = (x2 - x1_certain) / (k - 1)
     r_u2_min = (x2 - x1_certain) / k
 
@@ -260,16 +260,20 @@ def init_population(pop_size): #khởi tạo quần thể
 
 def main():
     ensure_dirs()
-    print(f"Writing outputs to {RESULT_ROOT}")
+    print(f"Writing outputs to {RESULT_ROOT}", flush=True)
 
     for run in range(run_start, run_end, 1):
         
-        path = f"{RESULT_ROOT}/r/moead/moead_{dataset}_{run}.txt" #lấy đường dẫn
-        if os.path.exists(path): #Bỏ qua dataset đã chạy rồi
-            print("Skip", dataset, run)
+        output_paths = [
+            f"{RESULT_ROOT}/r/moead/moead_{dataset}_{run}.txt",
+            f"{RESULT_ROOT}/f/moead/moead_{dataset}_{run}.csv",
+            f"{RESULT_ROOT}/pareto/moead/moead_{dataset}_{run}.csv",
+        ]
+        if all(os.path.exists(path) for path in output_paths): #Bỏ qua dataset đã chạy rồi
+            print("Skip", dataset, run, flush=True)
             continue
 
-        print("-moead run", run)
+        print("-moead run", run, flush=True)
         time_start = time.time()
 
         archive_f = []
@@ -286,8 +290,8 @@ def main():
         ]
 
         for generation in range(max_gen):
-            if (generation + 1) % 100 == 0:
-                print("moead", generation)
+            if progress_interval > 0 and (generation + 1) % progress_interval == 0:
+                print("moead", generation + 1, flush=True)
             for i, ind in enumerate(population):
                 lamb_i = lamb[i]
                 ind_fit = calc_fitness(ind.f1, ind.f2, z, z_nad, lamb_i)
