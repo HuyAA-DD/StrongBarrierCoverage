@@ -21,3 +21,5 @@ hv_*summary*.csv
 hv_all_shared_curve.csv
 igd_summary_by_dataset.csv
 k_sensitivity_*_summary.csv
+logs/
+figures/pareto_front_*.png
