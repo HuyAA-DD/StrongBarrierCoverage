@@ -55,7 +55,7 @@ run_dataset() {
     return 1
   fi
 
-  "$PYTHON_BIN" algorithms/weak_decoder.py "$dataset" \
+  "$PYTHON_BIN" algorithms/common_decoder.py "$dataset" \
     --gamma "$GAMMA" \
     --beta "$BETA" \
     --k "$K"

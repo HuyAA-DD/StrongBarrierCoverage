@@ -42,7 +42,8 @@ results/result*/pareto/approx/
 | `nsga_exp.py` | RDC-NSGA-II (đề xuất chính) | Có `--max-gen`, `--run-start`, `--run-end` |
 | `moead_exp.py` | RDC-MOEA/D | Cùng decoder, khác backbone |
 | `nspso_exp.py` | RDC-NSPSO | Cùng decoder, khác backbone |
-| `weak_decoder.py` | Common-Radius NSGA-II (ablation) | Một bán kính chung nhỏ nhất, tìm nhị phân |
+| `common_decoder.py` | Common-Radius NSGA-II (ablation) | Một bán kính chung nhỏ nhất, tìm nhị phân |
+| `mixed-var-nsga.py` | Direct Mixed-Variable NSGA-II (baseline revision) | Không dùng decoder; mô tả ở `mixed-var-nsga.md` |
 | `gpu_utils.py` | – | Chọn CuPy hoặc NumPy; phải nằm cùng thư mục với các file trên |
 
 Hàm ứng với paper (trong `nsga_exp.py`; `moead_exp.py` và `nspso_exp.py` có bản sao riêng của decoder, **sửa decoder phải sửa cả ba**):
@@ -117,7 +118,7 @@ File khác trong `metrics/`: `cal_hv_stat_shared.py` (HV cuối, chuẩn hoá ch
 5. **Code không dùng hàm mũ chính xác.** `exp_approx_beta` là khai triển Taylor bậc 3, trong khi paper ghi exp(−βt).
 6. **Alg. 2 trong paper khác code hiện tại.** Paper duyệt r đến ⌈x⌉; code đã đổi thành ⌈x/(k−1)⌉.
 7. **Decoder trả 0 cho hai trường hợp khác nhau** (không cần thêm bán kính và không tìm được), và không kiểm tra giới hạn R_U max = 500. Đây là mục 1 trong yêu cầu bổ sung.
-8. **Chạy lại cấu hình mặc định sẽ ghi vào `results/result_0.5_1.0_2.0/`,** không phải `results/result/`. Riêng `weak_decoder.py` luôn ghi vào `results/result/`, kể cả khi đổi gamma, beta, k.
+8. **Chạy lại cấu hình mặc định sẽ ghi vào `results/result_0.5_1.0_2.0/`,** không phải `results/result/`. Riêng `common_decoder.py` luôn ghi vào `results/result/`, kể cả khi đổi gamma, beta, k.
 9. **Run đã có đủ file sẽ bị bỏ qua.** Muốn chạy lại phải chuyển kết quả cũ đi chỗ khác.
 10. Các file trong `archive/nspso_variants/` ghi cùng tên file với NSPSO chính; `nspso_exp2.py` và `nspso_exp3.py` ghi thẳng vào `results/result/`.
 
