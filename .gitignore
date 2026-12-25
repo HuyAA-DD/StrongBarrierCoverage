@@ -23,3 +23,10 @@ igd_summary_by_dataset.csv
 k_sensitivity_*_summary.csv
 logs/
 figures/pareto_front_*.png
+
+# Bản thảo đang revision (chỉ giữ trên máy)
+docs/JNSM_*.pdf
+docs/RDC_MOEA_*.md
+
+# PDF bài báo tải về (có bản quyền)
+related_work/**/*.pdf
