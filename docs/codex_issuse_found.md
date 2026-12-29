@@ -1,5 +1,37 @@
 # Rà soát nghiên cứu RDC-MOEA và xếp hạng vấn đề
 
+## Kiểm tra lại thư mục algorithms trên nhánh fix1
+
+Ngày 29/12/2026 · Commit `03718d38` · Phạm vi gồm sáu thuật toán và decoder chung. **Tỷ lệ vi phạm 48,91% ở báo cáo cũ chỉ mô tả dữ liệu lịch sử.** Chưa chạy lại toàn bộ thực nghiệm trên nhánh này.
+
+**Kết quả kiểm tra.** Ba RDC gọi [RadiusDecoder](../algorithms/radius_decoder.py#L124), dùng hàm mũ, xét các biên cắt, phân biệt bán kính 0 với thất bại và đếm R > 0. Decoder giới hạn bán kính từ lúc tìm kiếm. Khi một bước thất bại, nó kiểm tra lại tổng cường độ với bán kính đã giới hạn. CV có thể bằng 0 nếu các cảm biến khác bù đủ độ phủ. Đây là cách xử lý hợp lý cho nghiệm cuối.
+
+- **Đã sửa ngân sách và k mặc định của MOEA/D.** [Vòng lặp mới](../algorithms/moead_exp.py#L211) đánh giá một con cho mỗi bài toán con. Đếm trực tiếp số lần gọi `evaluate` ở `100_0` cho 3.232 lượt sau 100 thế hệ, đúng 32 + 32 × 100. Suy ra 320.032 lượt cho 10.000 thế hệ. Cả sáu thuật toán mặc định k = 2. Khi không chỉ định instance, MOEA/D vẫn chọn `250_0`, năm script khác chọn `300_0`.
+- **Đã thêm dữ liệu GMM.** 50 tệp uniform giữ nguyên nội dung so với `584e54b7`. Sinh lại 30 tệp GMM trong thư mục tạm bằng [generate_gmm.py](../scripts/generate_gmm.py) cho kết quả giống hệt. Cả 80 instance có đúng N tọa độ nguyên phân biệt, tăng dần trong [1, 999].
+- Đã chạy hai lượt trên CPU cho mỗi tổ hợp sáu thuật toán và hai instance `100_0`, `gmm_300_0`, với run 0, seed gốc 42, 100 thế hệ, tham số cảm biến mặc định và thư mục đầu ra riêng. Các tệp `r/`, `f/`, `pareto/` lặp lại giống nhau. Cả 384 dòng cuối của một lượt khớp f1, f2, miền bán kính và độ phủ theo kiểm tra độc lập. Có 143 dòng bị trội trong chính run của chúng trước khi loại trùng. Đây là kiểm tra ngắn, chưa đánh giá hiệu năng.
+- Kết quả kiểm thử decoder từ lần rà soát `584e54b7` vẫn áp dụng vì mã decoder không thay đổi trong ba commit tiếp theo. Tạo 6.000 bộ tọa độ nguyên khác nhau trong từng bộ, lấy mẫu bằng `random.Random(4)`. Số cảm biến bật thuộc {1, 2, 5, 20, 100, 300}, k thuộc {1,5 / 2 / 2,5 / 3}, β thuộc {0,5 / 1 / 1,5 / 2} và γ thuộc {0,3 / 0,5 / 0,7 / 0,9}. Với mỗi bộ, kiểm tra độc lập tất cả khoảng giữa các biên cảm nhận, hai giới hạn một phía và cực tiểu bên trong. Không có sai khác về phân loại khả thi với RDC và PS-MOEA/D-Prob ở dung sai 10⁻⁹. Hai phương pháp lần lượt trả 1.354 và 1.220 cấu hình thiếu phủ, đều có CV dương.
+
+### Các vấn đề còn lại theo mức ưu tiên
+
+| Mức | Vấn đề và bằng chứng | Hướng xử lý |
+|---|---|---|
+| P0 | Cả sáu script bỏ qua run dựa trên sự tồn tại của tệp. Đã tái hiện `Skip 100_0 0` với MOEA/D khi đổi từ 100 thế hệ, seed 42 lên 10.000 thế hệ, seed 43 trong cùng thư mục. [run_datasets.sh](../scripts/run_datasets.sh#L71) chưa truyền seed và thư mục kết quả riêng. | Tách dữ liệu cũ, pilot và chạy chính thức. Chỉ bỏ qua nếu cấu hình, seed, phiên bản mã và trạng thái hoàn tất đều khớp. |
+| P1 | Các script thuật toán đã đọc GMM nhưng [calc_time.py](../metrics/calc_time.py#L16) nhóm theo phần trước dấu gạch dưới đầu tiên nên gộp mọi N vào nhãn `gmm`. [gen_approx_pareto.py](../metrics/gen_approx_pareto.py#L33) tìm tên dạng `<algo>_<N>_<id>_*.csv`, bỏ sót GMM. | Tách theo phân bố, N và ID. Đưa các phương pháp cần so sánh ở mục 5 vào quy trình tính chỉ số riêng cho GMM. |
+| P1 | [NSPSO](../algorithms/nspso_exp.py#L237) giữ nhiều lớp trong kho. [choose_leader](../algorithms/nspso_exp.py#L295) chỉ so crowding giữa các lớp. Với kho gồm một nghiệm khả thi và một nghiệm CV = 0,1, cả hai có crowding vô cực. Với seed 42, nghiệm vi phạm được chọn 471/1.000 lần. Xếp hạng và pBest đã xét CV đúng. | Chọn leader từ lớp khả thi không bị trội tốt nhất. Nếu chưa có nghiệm khả thi, ưu tiên CV thấp nhất. |
+| P1 | Cả sáu script xuất mọi cá thể khả thi vào `pareto/`. Số dòng bị trội trên 32 dòng ở `100_0` và `gmm_300_0` lần lượt là NSGA-II 0/1, MOEA/D 16/12, NSPSO 12/21, Common-Radius 0/0, Direct 25/28, PS-MOEA/D-Prob 14/14. | Tách quần thể cuối và front khả thi không bị trội. Loại trùng theo mục tiêu khi tính chỉ số và lưu ánh xạ đến nghiệm gốc. |
+| P1 | [calc_fitness](../algorithms/moead_exp.py#L152) tính `((f-z)/z_nad - z)/lambda` cho từng mục tiêu. Phần trừ z ngoài phép chia là hằng số khi so cùng bài toán con. Thang đo thực là `z_nad`, khác `z_nad-z`. | Xác nhận công thức phân rã muốn dùng. Nếu chuẩn hóa min–max, dùng `(f-z)/max(z_nad-z, eps)` và ghi rõ cách dùng trọng số. |
+| P1 | Chưa đủ thống kê khả thi và vector kích hoạt theo mục 1, 6. Bốn script cũ có tùy chọn seed nhưng không ghi seed từng run. RDC có thể giữ bit 1 ở R = 0. [Direct](../algorithms/mixed-var-nsga.py#L55) đếm bit bật kể cả khi R = 0. | Định nghĩa riêng gene và trạng thái hiệu dụng, thống nhất f1 khi R = 0. Lưu u hiệu dụng, R, CV, seed, số đánh giá và thống kê từ thế hệ 0. |
+| P1 | [NSPSO](../algorithms/nspso_exp.py#L82) giữ cache toàn cục xuyên các run. Với N = 300, mỗi khóa tuple chiếm 2.440 byte trên máy thử. Nếu 3,2 triệu khóa khác nhau, riêng tuple có thể chiếm khoảng 7,8 GB. Đây là ước tính, chưa đo đỉnh bộ nhớ. | Xóa cache giữa các run, giới hạn dung lượng hoặc dùng khóa dạng bytes. Đo lại runtime và bộ nhớ cho N = 300. |
+| P1 | [PS-MOEA/D-Prob](../algorithms/ps-moead-prob.py#L103) độc lập với RadiusFormalize nhưng vẫn gán R bằng Cover-Shrink. Mục 2 yêu cầu phương án thay weighted-sum tối ưu trực tiếp biến hỗn hợp. | Ghi rõ đây là đối chứng chuyên biệt. Nếu giữ nguyên mục 2, cần thêm weighted-sum phù hợp hoặc constrained MOEA trực tiếp. |
+| P2 | [PS-MOEA/D-Prob](../algorithms/ps-moead-prob.py#L266) ghi lịch sử sau một nhóm thao tác. Khi đặt `--log-every 1`, 60/100 mốc lệch ngân sách danh nghĩa, mốc đầu là 66 thay vì 64 lượt. | Dùng số đánh giá thật cho trục hội tụ hoặc ghi đúng tại mỗi mốc. |
+| P2 | [RDC](../algorithms/radius_decoder.py#L127) ép tọa độ thành số nguyên và giả định tăng dần. PS-MOEA/D cũng giả định đầu vào đã sắp xếp. Ba RDC còn thiếu kiểm tra β > 0, 0 < γ ≤ 1 và trần R dương. | Kiểm tra đầu vào chung, nhất là khi sinh dữ liệu phân cụm có tọa độ thực. |
+
+**Giới hạn cần viết rõ trong bài.** [Common-Radius](../algorithms/common_decoder.py#L116) tìm bán kính nhỏ nhất theo điều kiện cặp và biên. Với x = [251, 252, 750] ở cấu hình mặc định, mã trả 251 nhưng R = 250 đã cho cường độ thấp nhất 0,503215 nhờ cộng dồn. Tương tự, với x = [1, 999], RDC gán [1, 500] và báo CV ≈ 0,49435, dù [500, 500] khả thi. CV đánh giá cấu hình bán kính được tạo ra. Nó không chứng minh không tồn tại cách gán khác cho cùng tập cảm biến.
+
+---
+
+## Báo cáo gốc trước khi sửa decoder
+
 Ngày 28/12/2026 · Mã nguồn `58c9e840` · Đối chiếu [yêu cầu bổ sung thực nghiệm](RDC_MOEA_Yeu_cau_bo_sung_thuc_nghiem.md) với bản thảo, mã và dữ liệu có trong workspace.
 
 **Khuyến nghị tạm dừng chạy hàng loạt và tạm rút kết luận RDC-NSGA-II tốt nhất.** Trong 64.000 dòng kết quả cuối ở cấu hình mặc định, 31.304 dòng (48,91%) vi phạm độ phủ hoặc giới hạn bán kính. Có 49/50 tập tham chiếu chứa điểm vi phạm. Khi áp dụng cách tính HV của Bảng 5 lên cùng dữ liệu của Bảng 3, thứ hạng giữa RDC-NSGA-II và RDC-MOEA/D đảo chiều ở cả năm kích thước. Chưa đủ cơ sở để chọn thuật toán thắng.
@@ -215,7 +247,7 @@ from pathlib import Path
 
 check = runpy.run_path("algorithms/mixed-var-nsga.py")["coverage_violation"]
 root = Path("results/result/r")
-datasets = sorted(Path("dataset").glob("*.txt"))
+datasets = sorted(Path("dataset/uniform").glob("*.txt"))
 assert len(datasets) == 50
 for algo in ("nsga", "moead", "nspso", "weak_decoder"):
     bad_rows = runs_with_valid = 0
