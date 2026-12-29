@@ -22,7 +22,7 @@ def pair_ok(distance, r1, r2, k, beta, gamma):
     """Hai sensor cách nhau `distance` có phủ kín khoảng giữa chúng không.
 
     gap là khoảng cách giữa hai mép vùng chắc chắn. Đuôi suy giảm của mỗi sensor
-    dài đúng bằng bán kính của nó, nên chỉ cần kiểm tra ba điểm:
+    dài đúng bằng bán kính của nó, nên khi hai đuôi chạm nhau chỉ cần kiểm tra:
       1. điểm giữa khe, nơi tổng hai tín hiệu thấp nhất;
       2. ngay sau chỗ sensor 1 hết tầm, chỉ còn sensor 2;
       3. ngay trước chỗ sensor 2 bắt đầu có tín hiệu, chỉ còn sensor 1.
@@ -30,6 +30,8 @@ def pair_ok(distance, r1, r2, k, beta, gamma):
     gap = distance - (k - 1) * (r1 + r2)
     if gap <= 0:
         return True
+    if r1 + r2 < gap:  # hai đuôi không chạm nhau: có đoạn không ai với tới
+        return False
     return (
         2 * math.exp(-beta * gap / 2) >= gamma
         and (r1 >= gap or math.exp(-beta * (gap - r1)) >= gamma)

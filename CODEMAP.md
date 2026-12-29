@@ -44,16 +44,18 @@ results/result*/pareto/approx/
 | `nspso_exp.py` | RDC-NSPSO | Cùng decoder, khác backbone |
 | `common_decoder.py` | Common-Radius NSGA-II (ablation) | Một bán kính chung nhỏ nhất, tìm nhị phân |
 | `mixed-var-nsga.py` | Direct Mixed-Variable NSGA-II (baseline revision) | Không dùng decoder; mô tả ở `mixed-var-nsga.md` |
+| `ps-moead-prob.py` | PS-MOEA/D-Prob (baseline revision) | PS-MOEA/D (Zhang et al., 2017) chuyển sang mô hình probabilistic; mô tả ở `ps-moead-prob.md` |
+| `radius_decoder.py` | RadiusFormalize | Decoder dùng chung cho ba thuật toán RDC, điều kiện phủ `pair_ok` và checker `coverage_violation` |
 | `gpu_utils.py` | – | Chọn CuPy hoặc NumPy; phải nằm cùng thư mục với các file trên |
 
-Hàm ứng với paper (trong `nsga_exp.py`; `moead_exp.py` và `nspso_exp.py` có bản sao riêng của decoder, **sửa decoder phải sửa cả ba**):
+Hàm ứng với paper (decoder nằm trong `radius_decoder.py`, phần còn lại trong `nsga_exp.py`):
 
 | Paper | Hàm |
 |---|---|
 | Alg. 1, vòng tiến hoá | `main` |
-| Alg. 2, OutermostSensor | `radius_formalize_outermost_sensor` |
-| Alg. 3, InteriorSensorPair | `radius_formalize_sensor` |
-| Alg. 4, RadiusFormalize | `radius_formalize` |
+| Alg. 2, OutermostSensor | `RadiusDecoder._outermost` |
+| Alg. 3, InteriorSensorPair | `RadiusDecoder._next_sensor`, `pair_ok` |
+| Alg. 4, RadiusFormalize | `RadiusDecoder.decode` |
 | Alg. 5–6, crossover / mutation | `crossover` (block = 2), `mutation` (10 lần lật bit) |
 | Công thức (10), năng lượng | `calc_energy_consumption` |
 | Selection | `non_dominated_rank`, `calc_crowding_distance` |
@@ -115,7 +117,7 @@ File khác trong `metrics/`: `cal_hv_stat_shared.py` (HV cuối, chuẩn hoá ch
 2. **HV Table 3 và Table 5 khác thang do cách tính.** Table 3 chia cho z_nad riêng của từng file, reference point (1, 1). Table 5 chuẩn hoá theo front chung, reference point (1.1, 1.1).
 3. **IGD Table 4 và Table 6 dùng hai reference front khác nhau.** RDC-NSGA-II ở N = 100 là 0.0444 và 0.0486. CSV hiện tại khớp Table 6 và có thêm Common-Radius.
 4. **Fig. 13 chỉ dùng instance `*_0`** (10 run mỗi N), nên cột k = 2.0 không trùng Table 3–4.
-5. **Code không dùng hàm mũ chính xác.** `exp_approx_beta` là khai triển Taylor bậc 3, trong khi paper ghi exp(−βt).
+5. **Kết quả đang lưu trong `results/` do decoder cũ tạo ra** (Taylor bậc 3, không kiểm tra điểm cắt, không giới hạn R). `radius_decoder.py` đã dùng exp(−βt) đúng như paper, nên phải chạy lại để có kết quả của decoder mới.
 6. **Alg. 2 trong paper khác code hiện tại.** Paper duyệt r đến ⌈x⌉; code đã đổi thành ⌈x/(k−1)⌉.
 7. **Decoder trả 0 cho hai trường hợp khác nhau** (không cần thêm bán kính và không tìm được), và không kiểm tra giới hạn R_U max = 500. Đây là mục 1 trong yêu cầu bổ sung.
 8. **Chạy lại cấu hình mặc định sẽ ghi vào `results/result_0.5_1.0_2.0/`,** không phải `results/result/`. Riêng `common_decoder.py` luôn ghi vào `results/result/`, kể cả khi đổi gamma, beta, k.
