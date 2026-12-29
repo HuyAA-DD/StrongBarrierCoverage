@@ -10,9 +10,9 @@ Bài toán: chọn sensor bật/tắt và bán kính để phủ kín hàng rào
 |---|---|
 | `algorithms/` | Thuật toán chính của paper |
 | `scripts/` | Script chạy hàng loạt, sinh dataset |
-| `metrics/` | Tạo reference front, tính HV / IGD / Spread / runtime |
+| `metrics/` | Tạo reference front, tính HV / IGD / Spread / runtime. `eval_pilot.py`: so một phiên bản mới với `results/pilot_baselines/` |
 | `plotting/` | Vẽ Pareto front, hội tụ, mô hình cảm biến |
-| `dataset/` | `uniform/`: 50 instance đồng đều `<N>_<id>.txt`, N = 100–300, id = 0–9. `gmm/`: 30 instance không đồng đều `gmm_<N>_<id>.txt`, N = 100, 200, 300. Khi chạy chỉ truyền tên, ví dụ `100_0` hoặc `gmm_100_0`; `algorithms/dataset_path.py` tự chọn thư mục |
+| `dataset/` | `uniform/`: 50 instance đồng đều `<N>_<id>.txt`, N = 100–300, id = 0–9. `gmm/`: 30 instance không đồng đều `gmm_<N>_<id>.txt`, N = 100, 200, 300. Khi chạy chỉ truyền tên, ví dụ `100_0` hoặc `gmm_100_0`; `algorithms/dataset_path.py` tự chọn thư mục. `batches/`: ba tập con cố định `tune`, `pilot`, `holdout` để chạy thử, xem `batches/readme.md` |
 | `results/` | Kết quả thô theo từng cấu hình (khoảng 63 GB) |
 | `results/summary/` | Bảng CSV tổng hợp |
 | `figures/` | Ảnh xuất ra |

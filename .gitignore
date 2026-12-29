@@ -13,6 +13,7 @@ __pycache__/
 # Experiment results (folders)
 result/
 result_*/
+results/pilot_baselines/f/
 
 # Generated plots & summary tables (outputs of calc_*/plot_* scripts)
 hv_*.png
