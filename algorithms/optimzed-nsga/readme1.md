@@ -88,4 +88,19 @@ File kết quả `r/`, `f/`, `pareto/` cùng định dạng với `nsga_exp.py`.
 - Cả hai biến thể thắng năm thuật toán còn lại ở 30/30 instance về HV và IGD. Kết luận về HV không đổi khi lấy log năng lượng, hoặc khi thang chuẩn hoá chỉ tính từ năm thuật toán cũ.
 - Spread: `nsga_opt` hơn RDC-NSGA-II gốc ở 18/30 instance, chưa có ý nghĩa thống kê (Wilcoxon p = 0,16).
 - Khi cùng số sensor, `nsga_opt` vẫn tốn nhiều năng lượng hơn PS-MOEA/D ở N = 200 và 300 (6–18%); với `real` còn 2–9%.
-- Chưa thử: áp dụng `init` cho RDC-MOEA/D và Common-Radius, và các cấu hình γ, β, k khác.
+- Chưa thử: các cấu hình γ, β, k khác.
+
+### Khi các thuật toán khác cũng dùng `init`
+
+Cùng 30 instance × 3 run. Trung bình của sáu nhóm N; front tham chiếu chung cho mười thuật toán nên số liệu có thể lệch nhẹ so với bảng trên.
+
+| Thuật toán | HV gốc | HV với `init` | IGD gốc | IGD với `init` |
+|---|---:|---:|---:|---:|
+| RDC-NSGA-II | 1,023 | 1,130 | 0,059 | 0,029 |
+| RDC-MOEA/D | 1,041 | 1,114 | 0,076 | 0,106 |
+| Common-Radius | 0,891 | 0,990 | 0,210 | 0,249 |
+| `nsga_opt` (init, ops, hv) | | 1,139 | | 0,013 |
+
+- `init` làm HV của cả ba thuật toán tăng, nên phải áp dụng cho mọi thuật toán khi so sánh.
+- Khi cả ba cùng dùng `init`, RDC-NSGA-II thắng RDC-MOEA/D và Common-Radius ở 30/30 instance về HV và IGD.
+- `ops` và `hv` tăng thêm so với chỉ `init`: `nsga_opt` thắng `nsga_init` ở 30/30 instance về HV và IGD.

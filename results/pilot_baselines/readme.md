@@ -11,6 +11,9 @@
 | `ps_moead_prob` | PS-MOEA/D-Prob |
 | `nsga_opt` | `optimized_nsga1.py`, `--tech init,ops,hv` |
 | `nsga_opt_real` | `optimized_nsga1.py`, `--tech init,ops,hv,real` |
+| `nsga_init` | `optimized_nsga1.py`, `--tech init` |
+| `moead_init` | RDC-MOEA/D, `--init multi` |
+| `weak_decoder_init` | Common-Radius, `--init multi` |
 
 So một phiên bản mới với các đối chứng này:
 
@@ -18,6 +21,6 @@ So một phiên bản mới với các đối chứng này:
 python3 metrics/eval_pilot.py --root results/<thư mục phiên bản mới>
 ```
 
-- Thư mục `f/` (lịch sử hội tụ, khoảng 3,8 GB) chỉ có trên máy này, git bỏ qua.
+- Thư mục `f/` (lịch sử hội tụ, khoảng 5 GB) chỉ có trên máy này, git bỏ qua.
 - Không dùng `*_time.csv` để so thời gian chạy: các run chạy song song, với tải máy khác nhau.
 - Nếu đổi decoder, ngân sách hoặc tham số cảm nhận, phải chạy lại toàn bộ đối chứng.
