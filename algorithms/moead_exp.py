@@ -11,7 +11,7 @@ from radius_decoder import R_U_MAX, RadiusDecoder
 parser = argparse.ArgumentParser()
 parser.add_argument("dataset", nargs="?", default="250_0")
 parser.add_argument("--gpu", action="store_true", help="use GPU backend when available")
-parser.add_argument("--k", type=str, default="1.5")
+parser.add_argument("--k", type=str, default="2.0")
 parser.add_argument("--beta", type=str, default="1.0")
 parser.add_argument("--gamma", type=str, default="0.5")
 parser.add_argument("--max-gen", type=int, default=10000)
