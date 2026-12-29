@@ -7,6 +7,7 @@ import numpy as np
 import os
 from dataset_path import dataset_path
 from gpu_utils import xp, has_gpu
+from multi_density import multi_density_genes
 from radius_decoder import R_U_MAX, RadiusDecoder
 
 parser = argparse.ArgumentParser()
@@ -22,9 +23,12 @@ parser.add_argument("--progress-interval", type=int, default=100)
 parser.add_argument("--r-max", type=int, default=R_U_MAX, help="maximum R_U")
 parser.add_argument("--seed", type=int, default=None, help="base seed; run r uses seed + r")
 parser.add_argument("--result-root", default=None, help="output folder")
+parser.add_argument("--init", choices=["random", "multi"], default="random",
+                    help="random: Bernoulli(0.5); multi: nhiều mật độ, ghi kết quả dưới tên moead_init")
 args = parser.parse_args()
 
 dataset = args.dataset
+ALGO = "moead_init" if args.init == "multi" else "moead"
 USE_GPU = args.gpu and has_gpu
 
 input_file = dataset_path(dataset)
@@ -57,9 +61,9 @@ z_nad = [None, None] # z tệ nhất
 
 
 def ensure_dirs():
-    os.makedirs(f"{RESULT_ROOT}/r/moead", exist_ok=True)
-    os.makedirs(f"{RESULT_ROOT}/f/moead", exist_ok=True)
-    os.makedirs(f"{RESULT_ROOT}/pareto/moead", exist_ok=True)
+    os.makedirs(f"{RESULT_ROOT}/r/{ALGO}", exist_ok=True)
+    os.makedirs(f"{RESULT_ROOT}/f/{ALGO}", exist_ok=True)
+    os.makedirs(f"{RESULT_ROOT}/pareto/{ALGO}", exist_ok=True)
 
 
 def init_lambda(pop_size): # khởi tạo cá bài toán con 
@@ -169,11 +173,16 @@ class Individual: # Lớp biểu diễn cá thể
 
 def init_population(pop_size): #khởi tạo quần thể 
     population = []
-    for _ in range(pop_size):
+    # Bài toán con i nhỏ ưu tiên ít sensor, nên gene được xếp từ thưa đến dày.
+    genes = multi_density_genes(pop_size, num_sensor) if args.init == "multi" else None
+    for i in range(pop_size):
         individual = Individual()
-        individual.gene = [random.randint(0, 1) for _ in range(num_sensor)] 
-        while sum(individual.gene) == 0:
+        if genes:
+            individual.gene = genes[i]
+        else:
             individual.gene = [random.randint(0, 1) for _ in range(num_sensor)]
+            while sum(individual.gene) == 0:
+                individual.gene = [random.randint(0, 1) for _ in range(num_sensor)]
         individual.f1, individual.f2, individual.cv = evaluate(individual.gene)
         population.append(individual)
     return population
@@ -186,9 +195,9 @@ def main():
     for run in range(run_start, run_end, 1):
         
         output_paths = [
-            f"{RESULT_ROOT}/r/moead/moead_{dataset}_{run}.txt",
-            f"{RESULT_ROOT}/f/moead/moead_{dataset}_{run}.csv",
-            f"{RESULT_ROOT}/pareto/moead/moead_{dataset}_{run}.csv",
+            f"{RESULT_ROOT}/r/{ALGO}/{ALGO}_{dataset}_{run}.txt",
+            f"{RESULT_ROOT}/f/{ALGO}/{ALGO}_{dataset}_{run}.csv",
+            f"{RESULT_ROOT}/pareto/{ALGO}/{ALGO}_{dataset}_{run}.csv",
         ]
         if all(os.path.exists(path) for path in output_paths): #Bỏ qua dataset đã chạy rồi
             print("Skip", dataset, run, flush=True)
@@ -243,27 +252,27 @@ def main():
         feasible = [ind for ind in population if ind.cv == 0]
         print("-moead run", run, "feasible", len(feasible), "/", len(population))
 
-        with open(f"{RESULT_ROOT}/r/moead/moead_{dataset}_{run}.txt", "w") as file:
+        with open(f"{RESULT_ROOT}/r/{ALGO}/{ALGO}_{dataset}_{run}.txt", "w") as file:
             pass
 
         for ind in feasible:
             r, _ = decoder.decode(ind.gene)
-            with open(f"{RESULT_ROOT}/r/moead/moead_{dataset}_{run}.txt", "a") as file:
+            with open(f"{RESULT_ROOT}/r/{ALGO}/{ALGO}_{dataset}_{run}.txt", "a") as file:
                 file.write(f"{r}\n") #bán kính của từng sensor trong pareto cuối cùng 
 
-        with open(f"{RESULT_ROOT}/f/moead/moead_{dataset}_{run}.csv", "w") as file:
+        with open(f"{RESULT_ROOT}/f/{ALGO}/{ALGO}_{dataset}_{run}.csv", "w") as file:
             file.write(
                 f"{max((p[0] for p in archive_f if p[0] < math.inf), default=0)} {max((p[1] for p in archive_f if p[1] < math.inf), default=0)}\n" #nadir point
             )
             for item in archive_f:
                 file.write(f"{item[0]} {item[1]}\n") #vẽ phân bố pareto qua các thế hệ
 
-        with open(f"{RESULT_ROOT}/moead_time.csv", "a") as file:
+        with open(f"{RESULT_ROOT}/{ALGO}_time.csv", "a") as file:
             file.write(
                 f"{pop_size}, {max_gen}, {dataset}, {run}, {time.time() - time_start}\n" #thời gian chạy với các tham số 
             )
 
-        with open(f"{RESULT_ROOT}/pareto/moead/moead_{dataset}_{run}.csv", "w") as file:
+        with open(f"{RESULT_ROOT}/pareto/{ALGO}/{ALGO}_{dataset}_{run}.csv", "w") as file:
             for ind in feasible:
                 file.write(f"{ind.f1}, {ind.f2}\n") #biên pareto cuối 
 

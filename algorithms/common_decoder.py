@@ -7,6 +7,7 @@ import time
 import numpy as np
 
 from dataset_path import dataset_path
+from multi_density import multi_density_genes
 from radius_decoder import R_U_MAX, endpoint_ok, pair_ok
 
 
@@ -26,6 +27,12 @@ parser.add_argument("--run-start", type=int, default=0)
 parser.add_argument("--run-end", type=int, default=10)
 parser.add_argument("--seed", type=int, default=None, help="base seed; run r uses seed + r")
 parser.add_argument("--result-root", default="./results/result", help="output folder")
+parser.add_argument(
+    "--init",
+    choices=["random", "multi"],
+    default="random",
+    help="random: Bernoulli(0.5); multi: nhiều mật độ, ghi kết quả dưới tên weak_decoder_init",
+)
 args = parser.parse_args()
 
 if args.k <= 1:
@@ -63,7 +70,7 @@ if x_corr[0] < 0 or x_corr[-1] > barrier_length:
     )
 
 result_root = args.result_root
-algorithm_name = "weak_decoder"
+algorithm_name = "weak_decoder_init" if args.init == "multi" else "weak_decoder"
 run_start = args.run_start
 run_end = args.run_end
 
@@ -209,6 +216,9 @@ def random_gene():
 
 
 def init_population(size):
+    if args.init == "multi":
+        return [make_individual(gene) for gene in multi_density_genes(size, num_sensor)]
+
     population = []
     for _ in range(size):
         gene = random_gene()
