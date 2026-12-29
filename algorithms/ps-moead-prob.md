@@ -15,7 +15,7 @@ Code: [ps-moead-prob.py](ps-moead-prob.py). Tên trong kết quả: `ps_moead_pr
 | Năng lượng | Σ ρ·r^κ | Công thức (10) của paper |
 | Cover-Shrink | Hai đĩa chạm nhau | Hai sensor vừa đủ I(x) ≥ γ (mục 3) |
 | R vượt R_max | Không nêu cách xử lý | Cắt về R_max, tính CV, so sánh theo CV trước |
-| Bán kính | Số thực | Số thực |
+| Bán kính | Số thực | Số nguyên (mặc định); số thực với `--radius real` |
 
 ## 2. Thuật toán
 
@@ -60,6 +60,8 @@ Các bước:
 
 1. **Cover.** Mỗi sensor lấy giá trị lớn hơn trong hai bán kính cần cho hai khoảng kề bên. Hai sensor ngoài cùng phải phủ thêm tới biên.
 2. **Shrink.** Đi từ trái sang phải, bỏ qua hai sensor ngoài cùng. Mỗi sensor thu về bán kính nhỏ nhất còn giữ được cả hai bên. Nếu hai hàng xóm đã tự phủ kín, R = 0 và sensor được tắt.
+
+**Bán kính nguyên (mặc định).** Mọi giá trị trong bảng trên được làm tròn lên. Độ phủ không giảm khi R tăng, nên đó đúng là số nguyên nhỏ nhất thoả điều kiện, giống cách decoder RDC thử R = 1, 2, 3… Bước Shrink tính theo bán kính đã làm tròn của hàng xóm. `--radius real` giữ giá trị thực và ghi kết quả dưới tên `ps_moead_prob_real`.
 
 Nghiệm trả về luôn phủ kín, trừ khi có R vượt 500.
 
@@ -153,6 +155,6 @@ Cấu hình mặc định ghi vào `results/result/`; cấu hình khác ghi vào
 
 ## 8. Lưu ý
 
-1. **Bán kính ở đây là số thực, còn RDC dùng số nguyên.** Baseline có lợi thế nhỏ về năng lượng. Nên nêu rõ khi báo cáo.
+1. **Số liệu ở mục 5 và 6 lấy từ bản bán kính thực**, trước khi chuyển sang số nguyên cho cùng miền với RDC. So sánh hiện hành: `python3 metrics/eval_pilot.py`.
 2. **Số liệu RDC-MOEA/D ở mục 6 lấy từ bản cũ của `moead_exp.py`** (2 con cho mỗi bài toán con, chạy `--max-gen 5000` để cùng ngân sách). Bản hiện tại đánh giá 1 con cho mỗi bài toán con, nên 10.000 thế hệ mặc định đã đúng 320.032 lần đánh giá, không cần `--max-gen 5000` nữa.
 3. **Các script trong `metrics/` chưa có `ps_moead_prob`.** Khi thêm vào phải tạo lại reference front, và IGD của mọi thuật toán sẽ thay đổi. Nên dùng các script `*_shared.py`.

@@ -73,7 +73,7 @@ File kết quả `r/`, `f/`, `pareto/` cùng định dạng với `nsga_exp.py`.
 
 ## 5. So sánh với các thuật toán khác (pilot)
 
-30 instance không dùng trong ablation (id 2–6 của mỗi cỡ N, cả hai bộ dữ liệu), 3 run mỗi instance, 320.032 lần đánh giá mỗi run. Mọi nghiệm đều khả thi khi kiểm tra lại bằng lưới độc lập. Front tham chiếu và thang chung cho bảy thuật toán.
+30 instance không dùng trong ablation (id 2–6 của mỗi cỡ N, cả hai bộ dữ liệu), 3 run mỗi instance, 320.032 lần đánh giá mỗi run. Mọi nghiệm đều khả thi khi kiểm tra lại bằng lưới độc lập. Front tham chiếu và thang chung cho bảy thuật toán. Trong bảng này, Mixed-Variable NSGA-II và PS-MOEA/D-Prob là **bản bán kính thực**; so sánh khi tất cả dùng bán kính nguyên ở cuối mục.
 
 | Thuật toán | HV đồng đều N = 100 / 200 / 300 | HV GMM N = 100 / 200 / 300 | IGD đồng đều | IGD GMM |
 |---|---|---|---|---|
@@ -104,3 +104,22 @@ Cùng 30 instance × 3 run. Trung bình của sáu nhóm N; front tham chiếu c
 - `init` làm HV của cả ba thuật toán tăng, nên phải áp dụng cho mọi thuật toán khi so sánh.
 - Khi cả ba cùng dùng `init`, RDC-NSGA-II thắng RDC-MOEA/D và Common-Radius ở 30/30 instance về HV và IGD.
 - `ops` và `hv` tăng thêm so với chỉ `init`: `nsga_opt` thắng `nsga_init` ở 30/30 instance về HV và IGD.
+
+### Khi mọi thuật toán dùng bán kính nguyên
+
+Cùng 30 instance × 3 run, trung bình của sáu nhóm N, front tham chiếu chung cho chín thuật toán.
+
+| Thuật toán | HV | IGD | Spread |
+|---|---:|---:|---:|
+| **`nsga_opt`** (init, ops, hv) | 1,144 | 0,010 | 0,730 |
+| RDC-NSGA-II + init | 1,134 | 0,031 | 0,751 |
+| RDC-MOEA/D + init | 1,117 | 0,111 | 0,848 |
+| RDC-MOEA/D | 1,052 | 0,075 | 0,861 |
+| RDC-NSGA-II | 1,035 | 0,057 | 0,759 |
+| Common-Radius + init | 0,991 | 0,251 | 0,875 |
+| Mixed-Variable NSGA-II | 0,958 | 0,303 | 0,948 |
+| PS-MOEA/D-Prob | 0,925 | 0,135 | 0,861 |
+| Common-Radius | 0,903 | 0,212 | 0,944 |
+
+- `nsga_opt` thắng cả tám thuật toán ở 30/30 instance về HV và IGD.
+- Khi cùng số sensor, năng lượng của `nsga_opt` so với PS-MOEA/D-Prob ở N = 100 / 200 / 300: −0,8% / +4,4% / +6,2% trên bộ đồng đều, −2,8% / +2,2% / +4,7% trên bộ GMM.

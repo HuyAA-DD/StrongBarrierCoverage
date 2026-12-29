@@ -1,6 +1,8 @@
 # Direct Mixed-Variable NSGA-II
 
-Baseline tối ưu **trực tiếp** trạng thái kích hoạt và bán kính, không dùng decoder `RadiusFormalize`. Mục đích: trả lời yêu cầu của reviewer về so sánh với phương pháp tìm kiếm trên *mixed binary-continuous space without decoders*.
+Baseline tối ưu **trực tiếp** trạng thái kích hoạt và bán kính, không dùng decoder `RadiusFormalize`. Mục đích: trả lời yêu cầu của reviewer về so sánh với phương pháp tìm kiếm *without decoders*.
+
+**Bán kính mặc định là số nguyên** từ 1 đến 500, cùng miền với các thuật toán RDC. Khi đó không gian tìm kiếm là *mixed binary-integer*. Bản *mixed binary-continuous* chạy bằng `--radius real` và ghi kết quả dưới tên `mixed_var_nsga_real`.
 
 Code: [mixed-var-nsga.py](mixed-var-nsga.py). Tên trong kết quả: `mixed_var_nsga`.
 
@@ -8,14 +10,16 @@ Code: [mixed-var-nsga.py](mixed-var-nsga.py). Tên trong kết quả: `mixed_var
 
 Giống hệt B-PSBC trong paper: cùng sensing model, công thức năng lượng (10), ràng buộc và dataset.
 
-$$\min\ f_1=\sum_i u_i,\quad f_2=\sum_i u_iE(R_i)\qquad \text{s.t. } I(x)\ge\gamma\ \ \forall x\in[0,L],\quad u_i\in\{0,1\},\ 0\le R_i\le 500$$
+$$\min\ f_1=\sum_i u_i,\quad f_2=\sum_i u_iE(R_i)\qquad \text{s.t. } I(x)\ge\gamma\ \ \forall x\in[0,L],\quad u_i\in\{0,1\},\ R_i\in\{1,\dots,500\}$$
+
+Với `--radius real`: $0\le R_i\le 500$, số thực.
 
 ## 2. Khác gì RDC-NSGA-II
 
 | | RDC-NSGA-II | Direct Mixed-Variable NSGA-II |
 |---|---|---|
 | Chromosome | u | (u, R) |
-| Bán kính | Decoder tính, số nguyên | Tiến hoá, số thực |
+| Bán kính | Decoder tính, số nguyên | Tiến hoá, số nguyên |
 | Ràng buộc phủ | Nằm trong decoder | Constrained domination |
 | Crossover cho u | Block, kích thước 2 | Giống |
 | Mutation cho u | Xác suất 0.3, lật 10 bit | Xác suất 1, lật 1 bit (xem mục 5) |
@@ -26,12 +30,12 @@ $$\min\ f_1=\sum_i u_i,\quad f_2=\sum_i u_iE(R_i)\qquad \text{s.t. } I(x)\ge\gam
 ## 3. Thuật toán
 
 ```text
-Khởi tạo 32 cá thể: u_i ~ Bernoulli(0.5), u ≠ 0;  R_i đều theo thang log trên [1, 500]
+Khởi tạo 32 cá thể: u_i ~ Bernoulli(0.5), u ≠ 0;  R_i đều theo thang log trên [1, 500], làm tròn
 Tính (f1, f2) và mức vi phạm CV
 Lặp 10.000 thế hệ:
     Ghép cặp ngẫu nhiên các cá thể
     Block crossover: mỗi block 2 sensor lấy cả (u_i, R_i) từ cùng một cha mẹ
-    R: SBX, sau đó polynomial mutation, luôn nằm trong [0, 500]
+    R: SBX, sau đó polynomial mutation, rồi làm tròn về số nguyên gần nhất trong [1, 500]
     u: lật ngẫu nhiên 1 bit
     Tính (f1, f2, CV) cho 32 con
     Gộp cha mẹ và con; xếp hạng bằng constrained domination
@@ -40,6 +44,7 @@ Trả về các nghiệm khả thi của quần thể cuối
 ```
 
 - **u và R đi cùng nhau khi lai.** Bán kính chỉ có nghĩa khi gắn với đúng sensor, nên tách rời sẽ làm baseline yếu đi.
+- **Làm tròn không bảo đảm khả thi.** Con có R làm tròn xuống có thể hở barrier; khi đó CV > 0 và nghiệm bị xếp sau, như mọi nghiệm vi phạm khác.
 - **Sensor đang tắt vẫn giữ R trong gen**, để dùng lại khi được bật. Khi tính mục tiêu và ghi kết quả, bán kính hiệu dụng là u_i·R_i.
 
 ### Constrained domination (Deb et al., 2002)
@@ -70,7 +75,7 @@ Hàm `coverage_violation` nhận tọa độ và bán kính bất kỳ, nên dù
 
 ## 5. Pilot
 
-Mỗi run dùng đủ 320.032 lần đánh giá, cấu hình mặc định (γ = 0.5, β = 1, k = 2).
+Mỗi run dùng đủ 320.032 lần đánh giá, cấu hình mặc định (γ = 0.5, β = 1, k = 2). **Số liệu trong mục này lấy từ bản bán kính thực và từ decoder RDC trước khi sửa**, chỉ dùng để giải thích cách chọn tham số. So sánh hiện hành: `python3 metrics/eval_pilot.py`.
 
 ### Chọn tham số
 

@@ -30,23 +30,30 @@ EPS = 1e-9  # nới bán kính để sai số số học không tạo khe hở
 # Cover-Shrink cho mô hình probabilistic
 # ----------------------------------------------------------------------------
 class ProbabilisticCover:
-    """Bán kính nhỏ nhất (số thực) để phủ biên hoặc phủ khoảng giữa hai sensor.
+    """Bán kính nhỏ nhất để phủ biên hoặc phủ khoảng giữa hai sensor.
+
+    integer=True làm tròn lên. Độ phủ không giảm khi R tăng, nên đó đúng là bán kính
+    NGUYÊN nhỏ nhất thỏa điều kiện.
 
     single  : đuôi dài nhất mà MỘT sensor còn đạt gamma, exp(-beta*t) = gamma.
     max_gap : khe lớn nhất mà HAI sensor cộng dồn còn đạt gamma ở điểm giữa.
     Các công thức là nghiệm đóng của điều kiện radius_decoder.pair_ok.
     """
 
-    def __init__(self, k, beta, gamma):
+    def __init__(self, k, beta, gamma, integer=True):
         self.k, self.c = k, k - 1.0
+        self.integer = integer
         self.single = math.log(1.0 / gamma) / beta
         self.max_gap = 2.0 * math.log(2.0 / gamma) / beta
+
+    def _finish(self, r):
+        return math.ceil(r - EPS) if self.integer else r + EPS
 
     def endpoint(self, distance):
         """R nhỏ nhất để một sensor phủ tới biên cách nó `distance`."""
         if distance <= 0:
             return 0.0
-        return max((distance - self.single) / self.c, distance / self.k) + EPS
+        return self._finish(max((distance - self.single) / self.c, distance / self.k))
 
     def equal_pair(self, distance):
         """R nhỏ nhất khi hai sensor kề nhau dùng cùng bán kính."""
@@ -57,7 +64,7 @@ class ProbabilisticCover:
             (distance - self.single) / (2 * self.c + 1),    # điểm cắt
             distance / (2 * self.k),                        # hai đuôi chạm nhau
         )
-        return min(r, distance / (2 * self.c)) + EPS
+        return self._finish(min(r, distance / (2 * self.c)))
 
     def beside(self, distance, r_neighbor):
         """R nhỏ nhất của một sensor khi hàng xóm đã có bán kính r_neighbor.
@@ -70,7 +77,7 @@ class ProbabilisticCover:
             (need - min(self.single, r_neighbor)) / self.k,
         )
         r = min(r, need / self.c)
-        return r + EPS if r > 0 else 0.0
+        return self._finish(r) if r > 0 else 0.0
 
 
 class Solution:
@@ -83,12 +90,12 @@ class Solution:
 
 
 class Problem:
-    def __init__(self, x, k, beta, gamma, r_max, length=float(BARRIER_LENGTH)):
+    def __init__(self, x, k, beta, gamma, r_max, integer=True, length=float(BARRIER_LENGTH)):
         self.x = [float(v) for v in x]
         self.n = len(self.x)
         self.k, self.beta, self.gamma = k, beta, gamma
-        self.r_max, self.length = r_max, length
-        self.cover = ProbabilisticCover(k, beta, gamma)
+        self.r_max, self.length = math.floor(r_max) if integer else r_max, length
+        self.cover = ProbabilisticCover(k, beta, gamma, integer)
         self.evaluations = 0
 
     def energy(self, r):
@@ -359,12 +366,17 @@ def append_row(path, header, row):
         file.write(",".join(str(value) for value in row) + "\n")
 
 
-def output_paths(root, name):
+def algorithm_name(args):
+    """Bản bán kính thực ghi dưới tên riêng để không lẫn với bản số nguyên."""
+    return ALGO if args.radius == "int" else f"{ALGO}_real"
+
+
+def output_paths(root, algo, name):
     return {
-        "r": f"{root}/r/{ALGO}/{name}.txt",
-        "f": f"{root}/f/{ALGO}/{name}.csv",
-        "history": f"{root}/history/{ALGO}/{name}.csv",
-        "pareto": f"{root}/pareto/{ALGO}/{name}.csv",
+        "r": f"{root}/r/{algo}/{name}.txt",
+        "f": f"{root}/f/{algo}/{name}.csv",
+        "history": f"{root}/history/{algo}/{name}.csv",
+        "pareto": f"{root}/pareto/{algo}/{name}.csv",
     }
 
 
@@ -404,6 +416,8 @@ def parse_args(argv=None):
     p.add_argument("--beta", type=str, default="1.0")
     p.add_argument("--gamma", type=str, default="0.5")
     p.add_argument("--r-max", type=float, default=float(R_U_MAX))
+    p.add_argument("--radius", choices=["int", "real"], default="int",
+                   help="int: bán kính nguyên như các thuật toán RDC; real: bán kính thực")
     p.add_argument("--pop-size", type=int, default=32, help="số bài toán con")
     p.add_argument("--max-gen", type=int, default=10000,
                    help="ngân sách = pop_size * (max_gen + 1) lần đánh giá")
@@ -449,12 +463,14 @@ def main():
     args = parse_args()
     root = args.result_root or default_root(args)
     x = np.loadtxt(dataset_path(args.dataset), dtype=float)
-    problem = Problem(x, float(args.k), float(args.beta), float(args.gamma), args.r_max)
-    print(f"{ALGO} {args.dataset}: ghi vào {root}")
+    problem = Problem(x, float(args.k), float(args.beta), float(args.gamma),
+                      args.r_max, args.radius == "int")
+    algo = algorithm_name(args)
+    print(f"{algo} {args.dataset}: ghi vào {root}")
 
     for run in range(args.run_start, args.run_end):
-        name = f"{ALGO}_{args.dataset}_{run}"
-        paths = output_paths(root, name)
+        name = f"{algo}_{args.dataset}_{run}"
+        paths = output_paths(root, algo, name)
         if all(os.path.exists(path) for path in paths.values()):
             print("Skip", args.dataset, run)
             continue
@@ -466,14 +482,14 @@ def main():
         save_run(paths, problem.n, population, trace, history)
 
         append_row(
-            f"{root}/{ALGO}_runs.csv",
+            f"{root}/{algo}_runs.csv",
             ["dataset", "run", "seed", "pop_size", "max_gen", "evaluations", "runtime_s",
              "neighbors", "pc", "pm", "window", "p_min", "ls_target", *stats],
             [args.dataset, run, seed, args.pop_size, args.max_gen, problem.evaluations,
              f"{runtime:.3f}", args.neighbors, args.pc, args.pm, args.window, args.p_min,
              args.ls_target, *stats.values()],
         )
-        with open(f"{root}/{ALGO}_time.csv", "a") as file:
+        with open(f"{root}/{algo}_time.csv", "a") as file:
             file.write(f"{args.pop_size}, {args.max_gen}, {args.dataset}, {run}, {runtime}\n")
         print(f"run {run}: {runtime:.1f}s, khả thi {stats['final_feasible']}/{args.pop_size}")
 

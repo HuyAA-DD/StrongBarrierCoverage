@@ -2,7 +2,7 @@
 
 Mỗi cá thể mang trực tiếp hai vector:
     u in {0,1}^N        trạng thái kích hoạt
-    R in [0, R_max]^N   uncertainty radius (số thực)
+    R in {1..R_max}^N   uncertainty radius, số nguyên (số thực trong [0, R_max] với --radius real)
 Ràng buộc phủ I(x) >= gamma trên [0, L] được xử lý bằng constrained domination.
 
 Mô tả chi tiết: algorithms/mixed-var-nsga.md. Chạy từ thư mục gốc của project:
@@ -44,14 +44,21 @@ def total_energy(radii, k, beta):
 # NSGA-II
 # ----------------------------------------------------------------------------
 class Problem:
-    def __init__(self, x, k, beta, gamma, r_max):
+    def __init__(self, x, k, beta, gamma, r_max, integer=True):
         order = np.argsort(x, kind="stable")
         if not np.array_equal(order, np.arange(len(x))):
             raise ValueError("Tọa độ sensor trong dataset phải được sắp tăng dần")
         self.x = np.asarray(x, dtype=float)
         self.n = len(x)
         self.k, self.beta, self.gamma, self.r_max = k, beta, gamma, r_max
+        self.integer = integer
         self.evaluations = 0
+
+    def repair_radii(self, R):
+        """Bản số nguyên: làm tròn R về số nguyên gần nhất trong [1, R_max]."""
+        if not self.integer:
+            return R
+        return np.clip(np.rint(R), 1, math.floor(self.r_max))
 
     def evaluate(self, U, R):
         """Trả về F (f1, f2) và CV cho cả quần thể."""
@@ -79,7 +86,7 @@ def initialize(problem, size, mode, rng):
         R = rng.uniform(0.0, problem.r_max, size=(size, problem.n))
     else:  # "log": đều theo thang log trên [1, R_max]
         R = np.exp(rng.uniform(0.0, math.log(problem.r_max), size=(size, problem.n)))
-    return U, R
+    return U, problem.repair_radii(R)
 
 
 def sbx(P1, P2, r_max, pc, eta, rng):
@@ -140,6 +147,7 @@ def make_offspring(U, R, problem, args, rng):
     child_u = np.concatenate([U1, U2])
     child_r = np.concatenate([R1, R2])
     child_r = polynomial_mutation(child_r, problem.r_max, args.pm_r, args.eta_m, rng)
+    child_r = problem.repair_radii(child_r)
 
     # Biến nhị phân: lật ngẫu nhiên n_flip bit.
     for row in np.flatnonzero(rng.random(size) < args.pm_u):
@@ -261,13 +269,18 @@ def append_row(path, header, row):
         file.write(",".join(str(value) for value in row) + "\n")
 
 
-def output_paths(root, name):
+def algorithm_name(args):
+    """Bản bán kính thực ghi dưới tên riêng để không lẫn với bản số nguyên."""
+    return ALGO if args.radius == "int" else f"{ALGO}_real"
+
+
+def output_paths(root, algo, name):
     return {
-        "r": f"{root}/r/{ALGO}/{name}.txt",
-        "u": f"{root}/u/{ALGO}/{name}.txt",
-        "f": f"{root}/f/{ALGO}/{name}.csv",
-        "history": f"{root}/history/{ALGO}/{name}.csv",
-        "pareto": f"{root}/pareto/{ALGO}/{name}.csv",
+        "r": f"{root}/r/{algo}/{name}.txt",
+        "u": f"{root}/u/{algo}/{name}.txt",
+        "f": f"{root}/f/{algo}/{name}.csv",
+        "history": f"{root}/history/{algo}/{name}.csv",
+        "pareto": f"{root}/pareto/{algo}/{name}.csv",
     }
 
 
@@ -307,6 +320,8 @@ def parse_args(argv=None):
     p.add_argument("--beta", type=str, default="1.0")
     p.add_argument("--gamma", type=str, default="0.5")
     p.add_argument("--r-max", type=float, default=500.0)
+    p.add_argument("--radius", choices=["int", "real"], default="int",
+                   help="int: bán kính nguyên như các thuật toán RDC; real: bán kính thực")
     p.add_argument("--pop-size", type=int, default=32)
     p.add_argument("--max-gen", type=int, default=10000)
     p.add_argument("--run-start", type=int, default=0)
@@ -347,12 +362,14 @@ def main():
     args = parse_args()
     root = args.result_root or default_root(args)
     x = np.loadtxt(dataset_path(args.dataset), dtype=float)
-    problem = Problem(x, float(args.k), float(args.beta), float(args.gamma), args.r_max)
-    print(f"{ALGO} {args.dataset}: ghi vào {root}")
+    problem = Problem(x, float(args.k), float(args.beta), float(args.gamma),
+                      args.r_max, args.radius == "int")
+    algo = algorithm_name(args)
+    print(f"{algo} {args.dataset}: ghi vào {root}")
 
     for run in range(args.run_start, args.run_end):
-        name = f"{ALGO}_{args.dataset}_{run}"
-        paths = output_paths(root, name)
+        name = f"{algo}_{args.dataset}_{run}"
+        paths = output_paths(root, algo, name)
         if all(os.path.exists(path) for path in paths.values()):
             print("Skip", args.dataset, run)
             continue
@@ -364,14 +381,14 @@ def main():
         save_run(paths, U, R, F, CV, trace, history)
 
         append_row(
-            f"{root}/{ALGO}_runs.csv",
+            f"{root}/{algo}_runs.csv",
             ["dataset", "run", "seed", "pop_size", "max_gen", "evaluations", "runtime_s",
              "init_r", "pm_u", "n_flip", "pc_r", "eta_c", "pm_r", "eta_m", *stats],
             [args.dataset, run, seed, args.pop_size, args.max_gen, problem.evaluations,
              f"{runtime:.3f}", args.init_r, args.pm_u, args.n_flip, args.pc_r, args.eta_c,
              args.pm_r, args.eta_m, *stats.values()],
         )
-        with open(f"{root}/{ALGO}_time.csv", "a") as file:
+        with open(f"{root}/{algo}_time.csv", "a") as file:
             file.write(f"{args.pop_size}, {args.max_gen}, {args.dataset}, {run}, {runtime}\n")
         print(f"run {run}: {runtime:.1f}s, khả thi {stats['final_feasible']}/{args.pop_size}")
 
