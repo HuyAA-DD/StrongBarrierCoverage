@@ -154,5 +154,5 @@ Cấu hình mặc định ghi vào `results/result/`; cấu hình khác ghi vào
 ## 8. Lưu ý
 
 1. **Bán kính ở đây là số thực, còn RDC dùng số nguyên.** Baseline có lợi thế nhỏ về năng lượng. Nên nêu rõ khi báo cáo.
-2. **`moead_exp.py` dùng gấp đôi số lần đánh giá** (2 con cho mỗi cá thể, 64 lần mỗi thế hệ). Muốn cùng ngân sách, chạy nó với `--max-gen 5000` như trong bảng trên.
+2. **Số liệu RDC-MOEA/D ở mục 6 lấy từ bản cũ của `moead_exp.py`** (2 con cho mỗi bài toán con, chạy `--max-gen 5000` để cùng ngân sách). Bản hiện tại đánh giá 1 con cho mỗi bài toán con, nên 10.000 thế hệ mặc định đã đúng 320.032 lần đánh giá, không cần `--max-gen 5000` nữa.
 3. **Các script trong `metrics/` chưa có `ps_moead_prob`.** Khi thêm vào phải tạo lại reference front, và IGD của mọi thuật toán sẽ thay đổi. Nên dùng các script `*_shared.py`.

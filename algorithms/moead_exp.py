@@ -218,27 +218,17 @@ def main():
                 neighbor = neighbors[i][neighbor_index]
                 neighbor_gene = population[neighbor].gene
 
-                child1, child2 = Individual(), Individual()
-                child1.gene, child2.gene = crossover(ind.gene, neighbor_gene)
+                # Mỗi bài toán con chỉ đánh giá MỘT con: 32 lần mỗi thế hệ, bằng các thuật toán khác
+                child = Individual()
+                child.gene, _ = crossover(ind.gene, neighbor_gene)
+                child.f1, child.f2, child.cv = evaluate(child.gene)
+                child_fit = (child.cv, calc_fitness(child.f1, child.f2, z, z_nad, lamb_i))
 
-                child1.f1, child1.f2, child1.cv = evaluate(child1.gene)
-                child2.f1, child2.f2, child2.cv = evaluate(child2.gene)
-
-                child1_fit = (child1.cv, calc_fitness(child1.f1, child1.f2, z, z_nad, lamb_i))
-                child2_fit = (child2.cv, calc_fitness(child2.f1, child2.f2, z, z_nad, lamb_i))
-
-                min_fit = min(ind_fit, child1_fit, child2_fit)
-
-                if min_fit == child1_fit:
-                    population[i] = child1
-                    if child1.cv == 0:
-                        z[0] = min(z[0], child1.f1)
-                        z[1] = min(z[1], child1.f2)
-                elif min_fit == child2_fit:
-                    population[i] = child2
-                    if child2.cv == 0:
-                        z[0] = min(z[0], child2.f1)
-                        z[1] = min(z[1], child2.f2)
+                if child_fit <= ind_fit:
+                    population[i] = child
+                    if child.cv == 0:
+                        z[0] = min(z[0], child.f1)
+                        z[1] = min(z[1], child.f2)
 
             valid = [ind for ind in population if ind.cv == 0] or population
             z_nad[0] = max(ind.f1 for ind in valid)
