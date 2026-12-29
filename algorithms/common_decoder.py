@@ -6,6 +6,7 @@ import time
 
 import numpy as np
 
+from dataset_path import dataset_path
 from radius_decoder import R_U_MAX, endpoint_ok, pair_ok
 
 
@@ -38,7 +39,7 @@ if args.max_radius < 1:
 
 dataset = args.dataset
 
-input_file = f"./dataset/{dataset}.txt"
+input_file = dataset_path(dataset)
 x_corr = np.atleast_1d(np.loadtxt(input_file, dtype=int))
 num_sensor = len(x_corr)
 

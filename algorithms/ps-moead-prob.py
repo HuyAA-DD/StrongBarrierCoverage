@@ -19,6 +19,7 @@ from bisect import bisect_left
 
 import numpy as np
 
+from dataset_path import dataset_path
 from radius_decoder import BARRIER_LENGTH, R_U_MAX, coverage_violation
 
 ALGO = "ps_moead_prob"
@@ -447,7 +448,7 @@ def default_root(args):
 def main():
     args = parse_args()
     root = args.result_root or default_root(args)
-    x = np.loadtxt(f"./dataset/{args.dataset}.txt", dtype=float)
+    x = np.loadtxt(dataset_path(args.dataset), dtype=float)
     problem = Problem(x, float(args.k), float(args.beta), float(args.gamma), args.r_max)
     print(f"{ALGO} {args.dataset}: ghi vào {root}")
 

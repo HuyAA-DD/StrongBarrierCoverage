@@ -1,6 +1,6 @@
 import matplotlib.pyplot as plt
 import numpy as np
-fileData = "./dataset/100_1.txt"
+fileData = "./dataset/uniform/100_1.txt"
 # Mảng hoành độ tâm vòng tròn
 x_pos = np.loadtxt(fileData, dtype=int)
 N = len(x_pos)

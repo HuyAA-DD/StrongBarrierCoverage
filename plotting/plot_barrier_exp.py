@@ -1,7 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
-fileData = "./dataset/100_2.txt"
+fileData = "./dataset/uniform/100_2.txt"
 x_corr = np.loadtxt(fileData, dtype=int)
 N = len(x_corr)
 #N = 2

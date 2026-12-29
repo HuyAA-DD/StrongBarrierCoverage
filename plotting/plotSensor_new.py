@@ -156,7 +156,7 @@ def load_radii(path, solution_index):
 
 
 def load_dataset(dataset):
-    dataset_path = Path("dataset") / f"{dataset}.txt"
+    dataset_path = Path("dataset") / ("gmm" if dataset.startswith("gmm_") else "uniform") / f"{dataset}.txt"
     if not dataset_path.exists():
         raise FileNotFoundError(f"Cannot find dataset file: {dataset_path}")
     return np.loadtxt(dataset_path, dtype=int)

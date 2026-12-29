@@ -29,7 +29,7 @@ args = parser.parse_args()
 dataset = args.dataset
 USE_GPU = args.gpu and has_gpu
 
-input_file = f"./dataset/{dataset}.txt"
+input_file = f"./dataset/uniform/{dataset}.txt"
 print("-nspso-real-position", dataset, "backend=GPU" if USE_GPU else "backend=CPU")
 
 x_corr = np.loadtxt(input_file, dtype=int)

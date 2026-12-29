@@ -12,7 +12,7 @@ Bài toán: chọn sensor bật/tắt và bán kính để phủ kín hàng rào
 | `scripts/` | Script chạy hàng loạt, sinh dataset |
 | `metrics/` | Tạo reference front, tính HV / IGD / Spread / runtime |
 | `plotting/` | Vẽ Pareto front, hội tụ, mô hình cảm biến |
-| `dataset/` | 50 instance: `<N>_<id>.txt`, N = 100–300, id = 0–9 |
+| `dataset/` | `uniform/`: 50 instance đồng đều `<N>_<id>.txt`, N = 100–300, id = 0–9. `gmm/`: 30 instance không đồng đều `gmm_<N>_<id>.txt`, N = 100, 200, 300. Khi chạy chỉ truyền tên, ví dụ `100_0` hoặc `gmm_100_0`; `algorithms/dataset_path.py` tự chọn thư mục |
 | `results/` | Kết quả thô theo từng cấu hình (khoảng 63 GB) |
 | `results/summary/` | Bảng CSV tổng hợp |
 | `figures/` | Ảnh xuất ra |
@@ -24,7 +24,7 @@ Bài toán: chọn sensor bật/tắt và bán kính để phủ kín hàng rào
 ## Luồng xử lý
 
 ```text
-dataset/*.txt
+dataset/*/*.txt
    │  scripts/run_*.sh → algorithms/*.py
    ▼
 results/result*/{f,pareto,r}/<thuật toán>/
@@ -70,7 +70,8 @@ Hàm ứng với paper (decoder nằm trong `radius_decoder.py`, phần còn l�
 | `run_weak_decoder.sh` | Chạy ablation Common-Radius |
 | `run_rmn_datasets.sh` | Bản cũ, chạy tuần tự MOEA/D và NSGA-II |
 | `create_result_folder.sh` | Tạo sẵn thư mục kết quả |
-| `generateCoordinate.py` | Sinh dataset ngẫu nhiên. **Chạy là ghi đè `dataset/300_*.txt`** |
+| `generateCoordinate.py` | Sinh dataset ngẫu nhiên. **Chạy là ghi đè `dataset/uniform/300_*.txt`** |
+| `generate_gmm.py` | Sinh `dataset/gmm/gmm_*.txt` (Gaussian mixture, seed cố định, không ghi đè file đã có) |
 
 ## Kết quả (`results/`)
 
@@ -124,7 +125,7 @@ File khác trong `metrics/`: `cal_hv_stat_shared.py` (HV cuối, chuẩn hoá ch
 9. **Run đã có đủ file sẽ bị bỏ qua.** Muốn chạy lại phải chuyển kết quả cũ đi chỗ khác.
 10. Các file trong `archive/nspso_variants/` ghi cùng tên file với NSPSO chính; `nspso_exp2.py` và `nspso_exp3.py` ghi thẳng vào `results/result/`.
 
-Gợi ý chỗ đặt code mới: baseline vào `algorithms/`, kiểm định thống kê vào `metrics/`, dataset không đồng đều vào `dataset/` với tên riêng.
+Gợi ý chỗ đặt code mới: baseline vào `algorithms/`, kiểm định thống kê vào `metrics/`, mỗi bộ dataset mới vào một thư mục riêng trong `dataset/`.
 
 ## Lệnh thường dùng
 

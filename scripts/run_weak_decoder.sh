@@ -50,8 +50,10 @@ echo "Results: results/result/{f,pareto,r}/weak_decoder"
 run_dataset() {
   local dataset="$1"
 
-  if [ ! -f "dataset/${dataset}.txt" ]; then
-    echo "Missing dataset file: dataset/${dataset}.txt" >&2
+  local folder=uniform
+  [[ "$dataset" == gmm_* ]] && folder=gmm
+  if [ ! -f "dataset/${folder}/${dataset}.txt" ]; then
+    echo "Missing dataset file: dataset/${folder}/${dataset}.txt" >&2
     return 1
   fi
 

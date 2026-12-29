@@ -4,6 +4,7 @@ import math
 import time
 import random
 import numpy as np
+from dataset_path import dataset_path
 from gpu_utils import xp, has_gpu
 from radius_decoder import R_U_MAX, RadiusDecoder, constrained_dominates
 import os
@@ -25,7 +26,7 @@ args = parser.parse_args()
 dataset = args.dataset
 USE_GPU = args.gpu and has_gpu
 
-input_file = f"./dataset/{dataset}.txt"
+input_file = dataset_path(dataset)
 print("-nspso", dataset, "backend=GPU" if USE_GPU else "backend=CPU")
 
 x_corr = np.loadtxt(input_file, dtype=int)

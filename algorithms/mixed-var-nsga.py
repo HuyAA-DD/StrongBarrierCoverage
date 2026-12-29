@@ -16,6 +16,7 @@ import zlib
 
 import numpy as np
 
+from dataset_path import dataset_path
 from radius_decoder import coverage_violation
 
 ALGO = "mixed_var_nsga"
@@ -345,7 +346,7 @@ def default_root(args):
 def main():
     args = parse_args()
     root = args.result_root or default_root(args)
-    x = np.loadtxt(f"./dataset/{args.dataset}.txt", dtype=float)
+    x = np.loadtxt(dataset_path(args.dataset), dtype=float)
     problem = Problem(x, float(args.k), float(args.beta), float(args.gamma), args.r_max)
     print(f"{ALGO} {args.dataset}: ghi vào {root}")
 

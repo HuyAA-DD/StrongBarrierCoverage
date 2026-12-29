@@ -11,7 +11,7 @@ p_mutation = 0.3
 barrierLength = 1000
 
 outputFile = "other_paper/result_NSGA.csv"
-inputFile = "dataset/100_1.txt"
+inputFile = "dataset/uniform/100_1.txt"
 X = np.loadtxt(inputFile, dtype=int)
 
 

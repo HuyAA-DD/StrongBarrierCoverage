@@ -10,7 +10,7 @@ p_mutation = 0.2
 neighborSize = 5
 barrierLength = 1000
 outputFile = "other_paper/result_MOEAD.csv"
-inputFile = "./dataset/150_1.txt"
+inputFile = "./dataset/uniform/150_1.txt"
 X = np.loadtxt(inputFile, dtype=int)
 
 

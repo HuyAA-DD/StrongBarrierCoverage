@@ -30,7 +30,7 @@ def save_array_to_txt(array, filename):
 
 
 for index in range(start_index, end_index):
-    filename = f"./dataset/{N}_{index}.txt"
+    filename = f"./dataset/uniform/{N}_{index}.txt"
     array = initCoordinate(N)
     save_array_to_txt(array, filename)
     print("Mảng đã được lưu vào tệp tin:", filename)
