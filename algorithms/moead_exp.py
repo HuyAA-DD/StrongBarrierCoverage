@@ -6,6 +6,7 @@ import random
 import numpy as np
 import os
 from gpu_utils import xp, has_gpu
+from radius_decoder import R_U_MAX, RadiusDecoder
 
 parser = argparse.ArgumentParser()
 parser.add_argument("dataset", nargs="?", default="250_0")
@@ -17,6 +18,9 @@ parser.add_argument("--max-gen", type=int, default=10000)
 parser.add_argument("--run-start", type=int, default=0)
 parser.add_argument("--run-end", type=int, default=10)
 parser.add_argument("--progress-interval", type=int, default=100)
+parser.add_argument("--r-max", type=int, default=R_U_MAX, help="maximum R_U")
+parser.add_argument("--seed", type=int, default=None, help="base seed; run r uses seed + r")
+parser.add_argument("--result-root", default=None, help="output folder")
 args = parser.parse_args()
 
 dataset = args.dataset
@@ -40,7 +44,7 @@ if k <= 1:
 k_minus_1 = k - 1
 beta = float(args.beta)
 gamma = float(args.gamma)
-RESULT_ROOT = f"./results/result_{args.gamma}_{args.beta}_{args.k}"
+RESULT_ROOT = args.result_root or f"./results/result_{args.gamma}_{args.beta}_{args.k}"
 
 run_start = args.run_start
 run_end = args.run_end # gốc là 10
@@ -115,92 +119,7 @@ def crossover(parent1, parent2):
     return child1, child2
 
 
-def exp_approx_beta(term):
-    # Taylor expansion for e^(-x): 1 - x + x^2 / 2! - x^3 / 3! + ...
-    beta_term = beta * term
-    return 1 - beta_term + (beta_term**2) / 2 - (beta_term**3) / 6
-
-
-def radius_formalize_outermost_sensor(x1, isFirst=True):
-    if not isFirst:
-        x1 = barrier_length - x1
-
-    max_r_u1 = math.ceil(x1 / k_minus_1)
-    min_r_u1 = max_r_u1
-    for r_u1_val in range(1, max_r_u1 + 1):
-        term = x1 - k_minus_1 * r_u1_val
-        if exp_approx_beta(term) >= gamma:
-            min_r_u1 = r_u1_val
-            break
-
-    return math.ceil(min_r_u1)
-
-
-def radius_formalize_sensor(r_u1, x1, x2):
-    if x1 + r_u1 * k_minus_1 >= x2:
-        return 0
-
-    k_minus_1_r_u1 = k_minus_1 * r_u1
-    x1_certain = x1 + k_minus_1_r_u1
-    if x1_certain >= x2:
-        return 0
-
-    r_u2_max = (x2 - x1_certain) / (k - 1)
-    r_u2_min = (x2 - x1_certain) / k
-
-    valid_r_u2_val = None
-    for r_u2_val in range(math.ceil(r_u2_min), math.ceil(r_u2_max) + 1):
-        k_minus_1_r_u2 = k_minus_1 * r_u2_val
-        # Tại x_min, giá trị tín hiệu là thấp nhất
-        x_min = (x1 + x2 - (k - 1) * (r_u1 - r_u2_val)) / 2
-        expr_val = (
-            exp_approx_beta(x_min - x1 - k_minus_1_r_u1)
-            + exp_approx_beta(x2 - x_min - k_minus_1_r_u2)
-            - gamma
-        )
-        if expr_val >= 0:
-            valid_r_u2_val = r_u2_val
-            break
-
-    # Trả về giá trị nhỏ nhất hợp lệ của r_u2_val
-    if valid_r_u2_val is not None:
-        return valid_r_u2_val
-
-    return 0
-
-
-def radius_formalize(individual):
-    # Ex: all_r_u = [0, 100, 0, 0, 59, 74, 0,]; r_u = [100, 59, 74]
-    index = [i for i in range(num_sensor) if individual[i] == 1]
-
-    r_u, all_r_u, r_0_count = [], [], 0
-    r_u.append(radius_formalize_outermost_sensor(x_corr[index[0]]))
-
-    for i in range(1, len(index)):
-        r_temp = radius_formalize_sensor(
-            r_u[i - 1 - r_0_count], x_corr[index[i - 1 - r_0_count]], x_corr[index[i]]
-        )
-        if r_temp == 0:
-            r_0_count += 1
-        else:
-            r_0_count = 0
-
-        r_u.append(r_temp)
-
-    r_last = radius_formalize_outermost_sensor(x_corr[index[-1]], isFirst=False)
-
-    if r_last > r_u[-1]:
-        r_u[-1] = r_last
-
-    r_index = 0
-    for i in range(num_sensor):
-        if individual[i] == 1:
-            all_r_u.append(r_u[r_index])
-            r_index += 1
-        else:
-            all_r_u.append(0)
-
-    return all_r_u
+decoder = RadiusDecoder(x_corr, k, beta, gamma, args.r_max, barrier_length)
 
 
 def calc_energy_consumption(r_u):
@@ -213,8 +132,8 @@ def calc_energy_consumption(r_u):
 
 
 def evaluate(gene):
-    all_r_u = radius_formalize(gene)
-    total_active_sensor = sum(1 for g in gene if g > 0)
+    all_r_u, cv = decoder.decode(gene)
+    total_active_sensor = sum(1 for r in all_r_u if r > 0)  # sensor có R = 0 coi như tắt
 
     if USE_GPU:
         arr = xp.asarray(all_r_u, dtype=xp.float64)
@@ -227,7 +146,7 @@ def evaluate(gene):
     else:
         total_energy_consumption = sum(calc_energy_consumption(r) for r in all_r_u if r > 0)
 
-    return total_active_sensor, total_energy_consumption, all_r_u
+    return total_active_sensor, total_energy_consumption, cv
 
 
 def calc_fitness(f1, f2, z, z_nad, lamb_i):
@@ -242,6 +161,7 @@ class Individual: # Lớp biểu diễn cá thể
     def __init__(self):
         self.f1 = None  # number of active sensor
         self.f2 = None  # total energy consumption
+        self.cv = None  # coverage violation, 0 = feasible
         self.r = None  # [100, 0, 59, 74, 0]
         self.gene = None  # [1, 0, 1, 1, 0]
 
@@ -253,7 +173,7 @@ def init_population(pop_size): #khởi tạo quần thể
         individual.gene = [random.randint(0, 1) for _ in range(num_sensor)] 
         while sum(individual.gene) == 0:
             individual.gene = [random.randint(0, 1) for _ in range(num_sensor)]
-        individual.f1, individual.f2 = evaluate(individual.gene)[:2]  
+        individual.f1, individual.f2, individual.cv = evaluate(individual.gene)
         population.append(individual)
     return population
 
@@ -274,27 +194,26 @@ def main():
             continue
 
         print("-moead run", run, flush=True)
+        if args.seed is not None:
+            random.seed(args.seed + run)
+            np.random.seed(args.seed + run)
         time_start = time.time()
 
         archive_f = []
         neighbors = search_neighbor()
         population = init_population(pop_size)
 
-        z = [
-            min([ind.f1 for ind in population]),
-            min([ind.f2 for ind in population]),
-        ]
-        z_nad = [
-            max([ind.f1 for ind in population]),
-            max([ind.f2 for ind in population]),
-        ]
+        valid = [ind for ind in population if ind.cv == 0] or population
+        z = [min(ind.f1 for ind in valid), min(ind.f2 for ind in valid)]
+        z_nad = [max(ind.f1 for ind in valid), max(ind.f2 for ind in valid)]
 
         for generation in range(max_gen):
             if progress_interval > 0 and (generation + 1) % progress_interval == 0:
                 print("moead", generation + 1, flush=True)
             for i, ind in enumerate(population):
                 lamb_i = lamb[i]
-                ind_fit = calc_fitness(ind.f1, ind.f2, z, z_nad, lamb_i)
+                # So sánh theo (cv, fitness): nghiệm khả thi luôn đứng trước
+                ind_fit = (ind.cv, calc_fitness(ind.f1, ind.f2, z, z_nad, lamb_i))
                 neighbor_index = random.randint(0, neighbor_size - 1)
                 neighbor = neighbors[i][neighbor_index]
                 neighbor_gene = population[neighbor].gene
@@ -302,39 +221,48 @@ def main():
                 child1, child2 = Individual(), Individual()
                 child1.gene, child2.gene = crossover(ind.gene, neighbor_gene)
 
-                child1.f1, child1.f2 = evaluate(child1.gene)[:2]
-                child2.f1, child2.f2 = evaluate(child2.gene)[:2]
+                child1.f1, child1.f2, child1.cv = evaluate(child1.gene)
+                child2.f1, child2.f2, child2.cv = evaluate(child2.gene)
 
-                child1_fit = calc_fitness(child1.f1, child1.f2, z, z_nad, lamb_i)
-                child2_fit = calc_fitness(child2.f1, child2.f2, z, z_nad, lamb_i)
+                child1_fit = (child1.cv, calc_fitness(child1.f1, child1.f2, z, z_nad, lamb_i))
+                child2_fit = (child2.cv, calc_fitness(child2.f1, child2.f2, z, z_nad, lamb_i))
 
                 min_fit = min(ind_fit, child1_fit, child2_fit)
 
                 if min_fit == child1_fit:
                     population[i] = child1
-                    z[0] = min(z[0], child1.f1)
-                    z[1] = min(z[1], child1.f2)
+                    if child1.cv == 0:
+                        z[0] = min(z[0], child1.f1)
+                        z[1] = min(z[1], child1.f2)
                 elif min_fit == child2_fit:
                     population[i] = child2
-                    z[0] = min(z[0], child2.f1)
-                    z[1] = min(z[1], child2.f2)
+                    if child2.cv == 0:
+                        z[0] = min(z[0], child2.f1)
+                        z[1] = min(z[1], child2.f2)
 
-            z_nad[0] = max(ind.f1 for ind in population)
-            z_nad[1] = max(ind.f2 for ind in population)
+            valid = [ind for ind in population if ind.cv == 0] or population
+            z_nad[0] = max(ind.f1 for ind in valid)
+            z_nad[1] = max(ind.f2 for ind in valid)
 
-            archive_f.extend([[ind.f1, ind.f2] for ind in population]) #archive f nhét lần lượt các cá thể của từng thế hệ vào 
+            archive_f.extend(
+                [ind.f1, ind.f2] if ind.cv == 0 else [math.inf, math.inf]
+                for ind in population
+            )
+
+        feasible = [ind for ind in population if ind.cv == 0]
+        print("-moead run", run, "feasible", len(feasible), "/", len(population))
 
         with open(f"{RESULT_ROOT}/r/moead/moead_{dataset}_{run}.txt", "w") as file:
             pass
 
-        for ind in population:
-            r = radius_formalize(ind.gene)
+        for ind in feasible:
+            r, _ = decoder.decode(ind.gene)
             with open(f"{RESULT_ROOT}/r/moead/moead_{dataset}_{run}.txt", "a") as file:
                 file.write(f"{r}\n") #bán kính của từng sensor trong pareto cuối cùng 
 
         with open(f"{RESULT_ROOT}/f/moead/moead_{dataset}_{run}.csv", "w") as file:
             file.write(
-                f"{max([pair[0] for pair in archive_f])} {max(pair[1] for pair in archive_f)}\n" #nadir point
+                f"{max((p[0] for p in archive_f if p[0] < math.inf), default=0)} {max((p[1] for p in archive_f if p[1] < math.inf), default=0)}\n" #nadir point
             )
             for item in archive_f:
                 file.write(f"{item[0]} {item[1]}\n") #vẽ phân bố pareto qua các thế hệ
@@ -345,7 +273,7 @@ def main():
             )
 
         with open(f"{RESULT_ROOT}/pareto/moead/moead_{dataset}_{run}.csv", "w") as file:
-            for ind in population:
+            for ind in feasible:
                 file.write(f"{ind.f1}, {ind.f2}\n") #biên pareto cuối 
 
 

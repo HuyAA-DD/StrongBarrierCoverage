@@ -6,6 +6,8 @@ import time
 
 import numpy as np
 
+from radius_decoder import R_U_MAX, endpoint_ok, pair_ok
+
 
 parser = argparse.ArgumentParser()
 parser.add_argument("dataset", nargs="?", default="300_0")
@@ -17,7 +19,12 @@ parser.add_argument(
 parser.add_argument("--k", type=float, default=2.0)
 parser.add_argument("--beta", type=float, default=1.0)
 parser.add_argument("--gamma", type=float, default=0.5)
-parser.add_argument("--max-radius", type=int, default=1000)
+parser.add_argument("--max-radius", type=int, default=R_U_MAX)
+parser.add_argument("--max-gen", type=int, default=10000)
+parser.add_argument("--run-start", type=int, default=0)
+parser.add_argument("--run-end", type=int, default=10)
+parser.add_argument("--seed", type=int, default=None, help="base seed; run r uses seed + r")
+parser.add_argument("--result-root", default="./results/result", help="output folder")
 args = parser.parse_args()
 
 if args.k <= 1:
@@ -36,7 +43,7 @@ x_corr = np.atleast_1d(np.loadtxt(input_file, dtype=int))
 num_sensor = len(x_corr)
 
 pop_size = 32
-max_gen = 10000
+max_gen = args.max_gen
 p_mutation = 0.3
 barrier_length = 1000
 k = args.k
@@ -54,10 +61,10 @@ if x_corr[0] < 0 or x_corr[-1] > barrier_length:
         f"sensor coordinates in {input_file} must be within [0, {barrier_length}]"
     )
 
-result_root = "./results/result"
+result_root = args.result_root
 algorithm_name = "weak_decoder"
-run_start = 0
-run_end = 10
+run_start = args.run_start
+run_end = args.run_end
 
 inf = 1000000000000000000
 infeasible_f1 = num_sensor + 1
@@ -99,49 +106,29 @@ def crossover(parent1, parent2):
     return child1, child2
 
 
-def exp_approx_beta(term):
-    beta_term = beta * term
-    return 1 - beta_term + (beta_term**2) / 2 - (beta_term**3) / 6
-
-
-def sensing_intensity(distance, radius):
-    """Sensing contribution at a given distance for a common R_U."""
-    certain_radius = k_minus_1 * radius
-    sensing_radius = k * radius
-
-    if distance <= certain_radius:
-        return 1.0
-    if distance > sensing_radius:
-        return 0.0
-    return exp_approx_beta(distance - certain_radius)
-
-
-def uniform_radius_is_feasible(endpoint_distance, half_gap, radius):
-    """Check the two weakest distances for a common sensor radius."""
-    if sensing_intensity(endpoint_distance, radius) < gamma:
-        return False
-    return 2.0 * sensing_intensity(half_gap, radius) >= gamma
+def uniform_radius_is_feasible(endpoint_distance, max_gap, radius):
+    """Check the farther barrier end and the widest gap for a common radius."""
+    return endpoint_ok(endpoint_distance, radius, k, beta, gamma) and pair_ok(
+        max_gap, radius, radius, k, beta, gamma
+    )
 
 
 def minimum_common_radius(active_positions):
     """Return the smallest feasible common radius, or None if capped out."""
     endpoint_distance = max(active_positions[0], barrier_length - active_positions[-1])
 
-    half_gap = max(
-        (
-            (right - left) / 2.0
-            for left, right in zip(active_positions, active_positions[1:])
-        ),
-        default=0.0,
+    max_gap = max(
+        (right - left for left, right in zip(active_positions, active_positions[1:])),
+        default=0,
     )
 
-    if not uniform_radius_is_feasible(endpoint_distance, half_gap, max_radius):
+    if not uniform_radius_is_feasible(endpoint_distance, max_gap, max_radius):
         return None
 
     low, high = 1, max_radius
     while low < high:
         middle = (low + high) // 2
-        if uniform_radius_is_feasible(endpoint_distance, half_gap, middle):
+        if uniform_radius_is_feasible(endpoint_distance, max_gap, middle):
             high = middle
         else:
             low = middle + 1
@@ -323,6 +310,9 @@ def main():
             continue
 
         print(f"-{algorithm_name} run", run)
+        if args.seed is not None:
+            random.seed(args.seed + run)
+            np.random.seed(args.seed + run)
         time_start = time.time()
         evaluation_cache.clear()
         archive_f = []
@@ -361,8 +351,12 @@ def main():
             population = next_population
             archive_f.extend([[ind.f1, ind.f2] for ind in population])
 
+        # Nghiệm vượt max_radius mang giá trị infeasible_f1/f2, không ghi ra file
+        feasible = [ind for ind in population if ind.f1 != infeasible_f1]
+        print(f"-{algorithm_name} run", run, "feasible", len(feasible), "/", len(population))
+
         with open(output_paths[0], "w") as file:
-            for individual in population:
+            for individual in feasible:
                 radii, _ = weak_radius_decoder(individual.gene)
                 file.write(f"{radii}\n")
 
@@ -375,7 +369,7 @@ def main():
                 file.write(f"{f1} {f2}\n")
 
         with open(output_paths[2], "w") as file:
-            for individual in population:
+            for individual in feasible:
                 file.write(f"{individual.f1}, {individual.f2}\n")
 
         with open(f"{result_root}/{algorithm_name}_time.csv", "a") as file:

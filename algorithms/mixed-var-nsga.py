@@ -16,9 +16,10 @@ import zlib
 
 import numpy as np
 
+from radius_decoder import coverage_violation
+
 ALGO = "mixed_var_nsga"
 BARRIER_LENGTH = 1000.0
-CV_TOL = 1e-9  # sai số số học cho phép của I(x) >= gamma
 
 
 # ----------------------------------------------------------------------------
@@ -36,88 +37,6 @@ def total_energy(radii, k, beta):
             + (1.0 - w * (1.0 + beta * r)) / beta**2
         )
     return total
-
-
-def _piece_violation(p, q, h, beta, gamma):
-    """Xét I(s) = p*exp(-beta*s) + q*exp(-beta*(h-s)) trên đoạn s in [0, h].
-
-    Trả về (min I, tích phân của max(0, gamma - I)), đều ở dạng công thức đóng.
-    I lồi nên {I < gamma} là một khoảng duy nhất.
-    """
-    decay = math.exp(-beta * h)
-    left = p + q * decay
-    right = p * decay + q
-    lowest = min(left, right)
-    if p > 0.0 and q > 0.0:
-        s_min = 0.5 * h + math.log(p / q) / (2.0 * beta)
-        if 0.0 < s_min < h:  # valley point nằm trong đoạn
-            lowest = 2.0 * math.sqrt(p * q) * math.exp(-0.5 * beta * h)
-    if lowest >= gamma - CV_TOL:
-        return lowest, 0.0
-
-    root = math.sqrt(max(0.0, gamma * gamma - 4.0 * p * q * decay))
-    s1, s2 = 0.0, h
-    if left > gamma:
-        s1 = min(h, max(0.0, math.log(2.0 * p / (gamma + root)) / beta))
-    if right > gamma:
-        s2 = max(0.0, min(h, h - math.log(2.0 * q / (gamma + root)) / beta))
-    if s2 <= s1:
-        return lowest, 0.0
-    area = (
-        gamma * (s2 - s1)
-        - p / beta * (math.exp(-beta * s1) - math.exp(-beta * s2))
-        - q / beta * (math.exp(-beta * (h - s2)) - math.exp(-beta * (h - s1)))
-    )
-    return lowest, max(area, 0.0)
-
-
-def coverage_violation(xs, radii, k, beta, gamma, length=BARRIER_LENGTH):
-    """Kiểm tra I(x) >= gamma trên TOÀN BỘ [0, length], không lấy mẫu lưới.
-
-    I(x) chỉ đổi dạng tại các biên vùng chắc chắn x_i ± (k-1)R_i và biên vùng
-    cảm nhận x_i ± k*R_i. Giữa hai biên liên tiếp, I là tổng của một hàm mũ giảm
-    và một hàm mũ tăng, nên tính được cực tiểu và tích phân vi phạm chính xác.
-
-    Trả về (cv, min_I). cv = 1/(gamma*length) * ∫ max(0, gamma - I(x)) dx,
-    thuộc [0, 1]; cv == 0 nghĩa là khả thi. Các đoạn nằm trong vùng chắc chắn có
-    I >= 1 >= gamma nên được bỏ qua; min_I được chặn trên bởi 1.
-    """
-    c = k - 1.0
-    # Khe hở giữa các vùng chắc chắn.
-    zones = sorted((x - c * r, x + c * r) for x, r in zip(xs, radii) if r > 0.0)
-    gaps, reach = [], 0.0
-    for lo, hi in zones:
-        if lo > reach:
-            if reach >= length:
-                break
-            gaps.append((reach, min(lo, length)))
-        if hi > reach:
-            reach = hi
-    if reach < length:
-        gaps.append((reach, length))
-    if not gaps:
-        return 0.0, 1.0
-
-    # Vùng suy giảm: bên phải sensor (I giảm theo x) và bên trái (I tăng theo x).
-    falling = sorted((x + c * r, x + k * r) for x, r in zip(xs, radii) if r > 0.0)
-    rising = sorted((x - k * r, x - c * r) for x, r in zip(xs, radii) if r > 0.0)
-
-    area, lowest = 0.0, 1.0
-    for a, b in gaps:
-        # Trong khe không có biên vùng chắc chắn nào, chỉ có biên cảm nhận.
-        fall = [z for z in falling if z[0] <= a and z[1] > a]
-        rise = [z for z in rising if z[1] >= b and z[0] < b]
-        cuts = {a, b}
-        cuts.update(end for _, end in fall if end < b)
-        cuts.update(start for start, _ in rise if start > a)
-        cuts = sorted(cuts)
-        for t0, t1 in zip(cuts, cuts[1:]):
-            p = sum(math.exp(-beta * (t0 - s)) for s, e in fall if e >= t1)
-            q = sum(math.exp(-beta * (e - t1)) for s, e in rise if s <= t0)
-            low, part = _piece_violation(p, q, t1 - t0, beta, gamma)
-            lowest = min(lowest, low)
-            area += part
-    return area / (gamma * length), lowest
 
 
 # ----------------------------------------------------------------------------

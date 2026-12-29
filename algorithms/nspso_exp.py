@@ -5,6 +5,7 @@ import time
 import random
 import numpy as np
 from gpu_utils import xp, has_gpu
+from radius_decoder import R_U_MAX, RadiusDecoder, constrained_dominates
 import os
 
 parser = argparse.ArgumentParser()
@@ -13,6 +14,12 @@ parser.add_argument("--gpu", action="store_true", help="use GPU backend when ava
 parser.add_argument("--k", type=float, default=2.0)
 parser.add_argument("--beta", type=float, default=1.0)
 parser.add_argument("--gamma", type=float, default=0.5)
+parser.add_argument("--max-gen", type=int, default=10000)
+parser.add_argument("--run-start", type=int, default=0)
+parser.add_argument("--run-end", type=int, default=10)
+parser.add_argument("--r-max", type=int, default=R_U_MAX, help="maximum R_U")
+parser.add_argument("--seed", type=int, default=None, help="base seed; run r uses seed + r")
+parser.add_argument("--result-root", default=None, help="output folder")
 args = parser.parse_args()
 
 dataset = args.dataset
@@ -28,7 +35,7 @@ INF = 10**18
 
 # ====== Problem params ======
 pop_size = 32
-max_gen = 10000
+max_gen = args.max_gen
 k = 2
 k_minus_1 = k - 1
 beta = 1
@@ -40,10 +47,10 @@ if k <= 1:
 k_minus_1 = k - 1
 beta = args.beta
 gamma = args.gamma
-RESULT_ROOT = f"./results/result_{gamma}_{beta}_{k}"
+RESULT_ROOT = args.result_root or f"./results/result_{gamma}_{beta}_{k}"
 
-run_start = 0
-run_end = 10
+run_start = args.run_start
+run_end = args.run_end
 
 # ====== NSPSO params ======
 archive_max_size = pop_size
@@ -61,77 +68,7 @@ eval_cache = {}
 # =========================================================
 # Strong barrier coverage model
 # =========================================================
-def exp_approx_beta(term):
-    beta_term = beta * term
-    return 1 - beta_term + (beta_term ** 2) / 2 - (beta_term ** 3) / 6
-
-
-def radius_formalize_outermost_sensor(x1, isFirst=True):
-    if not isFirst:
-        x1 = barrier_length - x1
-
-    max_r_u1 = math.ceil(x1 / k_minus_1)
-    for r_u1_val in range(1, max_r_u1 + 1):
-        term = x1 - k_minus_1 * r_u1_val
-        if exp_approx_beta(term) >= gamma:
-            return r_u1_val
-    return max_r_u1
-
-
-def radius_formalize_sensor(r_u1, x1, x2):
-    if x1 + r_u1 * k_minus_1 >= x2:
-        return 0
-
-    k_minus_1_r_u1 = k_minus_1 * r_u1
-    x1_certain = x1 + k_minus_1_r_u1
-    if x1_certain >= x2:
-        return 0
-
-    r_u2_max = (x2 - x1_certain) / (k - 1)
-    r_u2_min = (x2 - x1_certain) / k
-
-    for r_u2_val in range(math.ceil(r_u2_min), math.ceil(r_u2_max) + 1):
-        k_minus_1_r_u2 = k_minus_1 * r_u2_val
-        x_min = (x1 + x2 - (k - 1) * (r_u1 - r_u2_val)) / 2
-        expr_val = (
-            exp_approx_beta(x_min - x1 - k_minus_1_r_u1)
-            + exp_approx_beta(x2 - x_min - k_minus_1_r_u2)
-            - gamma
-        )
-        if expr_val >= 0:
-            return r_u2_val
-
-    return 0
-
-
-def radius_formalize(individual):
-    active_idx = np.flatnonzero(individual).tolist()
-    if not active_idx:
-        return [0] * num_sensor
-
-    r_u = [radius_formalize_outermost_sensor(x_corr[active_idx[0]])]
-    r_0_count = 0
-
-    for i in range(1, len(active_idx)):
-        prev_idx = active_idx[i - 1 - r_0_count]
-        curr_idx = active_idx[i]
-        r_temp = radius_formalize_sensor(r_u[i - 1 - r_0_count], x_corr[prev_idx], x_corr[curr_idx])
-
-        if r_temp == 0:
-            r_0_count += 1
-        else:
-            r_0_count = 0
-        r_u.append(r_temp)
-
-    r_last = radius_formalize_outermost_sensor(x_corr[active_idx[-1]], isFirst=False)
-    if r_last > r_u[-1]:
-        r_u[-1] = r_last
-
-    all_r_u = [0] * num_sensor
-    for idx, rv in zip(active_idx, r_u):
-        all_r_u[idx] = rv
-
-    return all_r_u
+decoder = RadiusDecoder(x_corr, k, beta, gamma, args.r_max, barrier_length)
 
 
 def calc_energy_consumption(r_u):
@@ -147,8 +84,8 @@ def evaluate(gene):
     cached = eval_cache.get(key)
     if cached is not None:
         return cached
-    all_r_u = radius_formalize(gene)
-    total_active_sensor = int(np.sum(gene))
+    all_r_u, cv = decoder.decode(gene)
+    total_active_sensor = sum(1 for r in all_r_u if r > 0)  # sensor có R = 0 coi như tắt
 
     if USE_GPU:
         arr = xp.asarray(all_r_u, dtype=xp.float64)
@@ -167,7 +104,7 @@ def evaluate(gene):
             if r > 0:
                 total_energy_consumption += calc_energy_consumption(r)
 
-    result = (total_active_sensor, total_energy_consumption)
+    result = (total_active_sensor, total_energy_consumption, cv)
     eval_cache[key] = result
     return result
 
@@ -175,11 +112,6 @@ def evaluate(gene):
 # =========================================================
 # Utilities for multi-objective
 # =========================================================
-def dominates_obj(f1a, f2a, f1b, f2b):
-    return ((f1a <= f1b and f2a < f2b) or
-            (f1a < f1b and f2a <= f2b))
-
-
 def sigmoid_array(x):
     x = np.clip(x, -60.0, 60.0)
     return 1.0 / (1.0 + np.exp(-x))
@@ -187,9 +119,9 @@ def sigmoid_array(x):
 
 class Particle:
     __slots__ = (
-        "gene", "vel", "f1", "f2",
+        "gene", "vel", "f1", "f2", "cv",
         "rank", "crowding_distance",
-        "pbest_gene", "pbest_f1", "pbest_f2"
+        "pbest_gene", "pbest_f1", "pbest_f2", "pbest_cv"
     )
 
     def __init__(self):
@@ -197,20 +129,23 @@ class Particle:
         self.vel = None
         self.f1 = None
         self.f2 = None
+        self.cv = None
         self.rank = None
         self.crowding_distance = 0.0
         self.pbest_gene = None
         self.pbest_f1 = None
         self.pbest_f2 = None
+        self.pbest_cv = None
 
 
 class ArchiveItem:
-    __slots__ = ("gene", "f1", "f2", "rank", "crowding_distance")
+    __slots__ = ("gene", "f1", "f2", "cv", "rank", "crowding_distance")
 
-    def __init__(self, gene, f1, f2):
+    def __init__(self, gene, f1, f2, cv):
         self.gene = gene.copy()
         self.f1 = f1
         self.f2 = f2
+        self.cv = cv
         self.rank = 0
         self.crowding_distance = 0.0
 
@@ -228,10 +163,10 @@ def non_dominated_rank(population):
         pi = population[i]
         for j in range(i + 1, n):
             pj = population[j]
-            if dominates_obj(pi.f1, pi.f2, pj.f1, pj.f2):
+            if constrained_dominates(pi.f1, pi.f2, pi.cv, pj.f1, pj.f2, pj.cv):
                 dominating_list[i].append(j)
                 dominated_count[j] += 1
-            elif dominates_obj(pj.f1, pj.f2, pi.f1, pi.f2):
+            elif constrained_dominates(pj.f1, pj.f2, pj.cv, pi.f1, pi.f2, pi.cv):
                 dominating_list[j].append(i)
                 dominated_count[i] += 1
 
@@ -304,12 +239,12 @@ def update_archive(archive, candidates, archive_max_size):
     uniq = {}
 
     for item in archive:
-        uniq[tuple(item.gene.tolist())] = ArchiveItem(item.gene, item.f1, item.f2)
+        uniq[tuple(item.gene.tolist())] = ArchiveItem(item.gene, item.f1, item.f2, item.cv)
 
     for obj in candidates:
         key = tuple(obj.gene.tolist())
         if key not in uniq:
-            uniq[key] = ArchiveItem(obj.gene, obj.f1, obj.f2)
+            uniq[key] = ArchiveItem(obj.gene, obj.f1, obj.f2, obj.cv)
 
     combined = list(uniq.values())
     if not combined:
@@ -347,11 +282,12 @@ def init_swarm(pop_size):
         p = Particle()
         p.gene = random_nonzero_gene()
         p.vel = np.random.uniform(-1.0, 1.0, size=num_sensor)
-        p.f1, p.f2 = evaluate(p.gene)
+        p.f1, p.f2, p.cv = evaluate(p.gene)
 
         p.pbest_gene = p.gene.copy()
         p.pbest_f1 = p.f1
         p.pbest_f2 = p.f2
+        p.pbest_cv = p.cv
         swarm.append(p)
     return swarm
 
@@ -398,27 +334,29 @@ def update_particle(particle, leader, inertia_w):
 
     particle.vel = new_vel
     particle.gene = new_gene
-    particle.f1, particle.f2 = evaluate(new_gene)
+    particle.f1, particle.f2, particle.cv = evaluate(new_gene)
 
 
 def update_pbest(particle):
-    curr_better = dominates_obj(
-        particle.f1, particle.f2,
-        particle.pbest_f1, particle.pbest_f2
+    curr_better = constrained_dominates(
+        particle.f1, particle.f2, particle.cv,
+        particle.pbest_f1, particle.pbest_f2, particle.pbest_cv
     )
-    pbest_better = dominates_obj(
-        particle.pbest_f1, particle.pbest_f2,
-        particle.f1, particle.f2
+    pbest_better = constrained_dominates(
+        particle.pbest_f1, particle.pbest_f2, particle.pbest_cv,
+        particle.f1, particle.f2, particle.cv
     )
 
     if curr_better:
         particle.pbest_gene = particle.gene.copy()
         particle.pbest_f1 = particle.f1
         particle.pbest_f2 = particle.f2
+        particle.pbest_cv = particle.cv
     elif not pbest_better and random.random() < 0.5:
         particle.pbest_gene = particle.gene.copy()
         particle.pbest_f1 = particle.f1
         particle.pbest_f2 = particle.f2
+        particle.pbest_cv = particle.cv
 
 
 # =========================================================
@@ -444,6 +382,9 @@ def main():
             continue
 
         print("-nspso run", run)
+        if args.seed is not None:
+            random.seed(args.seed + run)
+            np.random.seed(args.seed + run)
         time_start = time.time()
 
         archive_f = []
@@ -452,7 +393,7 @@ def main():
         init_candidates = []
         for p in swarm:
             init_candidates.append(p)
-            init_candidates.append(ArchiveItem(p.pbest_gene, p.pbest_f1, p.pbest_f2))
+            init_candidates.append(ArchiveItem(p.pbest_gene, p.pbest_f1, p.pbest_f2, p.pbest_cv))
 
         archive = update_archive([], init_candidates, archive_max_size)
 
@@ -470,19 +411,25 @@ def main():
             candidates = []
             for p in swarm:
                 candidates.append(p)
-                candidates.append(ArchiveItem(p.pbest_gene, p.pbest_f1, p.pbest_f2))
+                candidates.append(ArchiveItem(p.pbest_gene, p.pbest_f1, p.pbest_f2, p.pbest_cv))
 
             archive = update_archive(archive, candidates, archive_max_size)
-            archive_f.extend((item.f1, item.f2) for item in archive)
+            archive_f.extend(
+                [ind.f1, ind.f2] if ind.cv == 0 else [math.inf, math.inf]
+                for ind in archive
+            )
+
+        feasible = [ind for ind in archive if ind.cv == 0]
+        print("-nspso run", run, "feasible", len(feasible), "/", len(archive))
 
         with open(f"{RESULT_ROOT}/r/nspso/nspso_{dataset}_{run}.txt", "w") as file:
-            for item in archive:
-                r = radius_formalize(item.gene)
+            for item in feasible:
+                r, _ = decoder.decode(item.gene)
                 file.write(f"{r}\n")
 
         with open(f"{RESULT_ROOT}/f/nspso/nspso_{dataset}_{run}.csv", "w") as file:
             if archive_f:
-                file.write(f"{max(x[0] for x in archive_f)} {max(x[1] for x in archive_f)}\n")
+                file.write(f"{max((p[0] for p in archive_f if p[0] < math.inf), default=0)} {max((p[1] for p in archive_f if p[1] < math.inf), default=0)}\n")
                 for item in archive_f:
                     file.write(f"{item[0]} {item[1]}\n")
             else:
@@ -492,7 +439,7 @@ def main():
             file.write(f"{pop_size}, {max_gen}, {dataset}, {run}, {time.time() - time_start}\n")
 
         with open(f"{RESULT_ROOT}/pareto/nspso/nspso_{dataset}_{run}.csv", "w") as file:
-            for item in archive:
+            for item in feasible:
                 file.write(f"{item.f1}, {item.f2}\n")
 
 
